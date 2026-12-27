@@ -22,7 +22,12 @@ import kotlinx.coroutines.sync.withLock
 val SongEntity.isLocal
     get() = id.startsWith("local-")
 
-data class ImportProgress(val done: Int, val total: Int)
+data class ImportProgress(
+    val done: Int,
+    val total: Int,
+    /** Set while downloading from a link. */
+    val percent: Int? = null,
+)
 
 data class ImportResult(val added: Int, val existing: Int, val failed: Int)
 

@@ -249,4 +249,12 @@
     <string name="extra_100">Waiting for the laptop…</string>
     <string name="extra_101">Sending · %1$d left</string>
     <string name="extra_102">Connected · %1$d songs listed</string>
+    <string name="extra_103">Paste a link starting with http or https.</string>
+    <string name="extra_104">This link opens a page, not a file. A direct MP3, M4A or MP4 link is needed.</string>
+    <string name="extra_105">From a link</string>
+    <string name="extra_106">Direct link to an MP3, M4A or MP4 file</string>
+    <string name="extra_107">Paste</string>
+    <string name="extra_108">Download</string>
+    <string name="extra_109">Works with direct links, Google Drive and Dropbox. Use only music you are allowed to download.</string>
+    <string name="extra_110">Downloading %1$d / %2$d · %3$d%%</string>
 </resources>

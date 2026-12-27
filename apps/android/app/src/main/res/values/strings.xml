@@ -249,4 +249,12 @@
     <string name="extra_100">Duke pritur laptopin…</string>
     <string name="extra_101">Duke dërguar · mbeten %1$d</string>
     <string name="extra_102">E lidhur · %1$d këngë në listë</string>
+    <string name="extra_103">Ngjit një link që fillon me http ose https.</string>
+    <string name="extra_104">Ky link hap një faqe, jo një skedar. Duhet link direkt MP3, M4A ose MP4.</string>
+    <string name="extra_105">Nga linku</string>
+    <string name="extra_106">Link direkt i një skedari MP3, M4A ose MP4</string>
+    <string name="extra_107">Ngjit</string>
+    <string name="extra_108">Shkarko</string>
+    <string name="extra_109">Punon me linqe direkte, Google Drive dhe Dropbox. Përdor vetëm muzikë që ke leje ta shkarkosh.</string>
+    <string name="extra_110">Duke shkarkuar %1$d / %2$d · %3$d%%</string>
 </resources>

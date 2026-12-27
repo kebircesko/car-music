@@ -108,4 +108,12 @@ internal val extraStringIds =
         "Duke pritur laptopin…" to R.string.extra_100,
         "Duke dërguar · mbeten %1\$d" to R.string.extra_101,
         "E lidhur · %1\$d këngë në listë" to R.string.extra_102,
+        "Ngjit një link që fillon me http ose https." to R.string.extra_103,
+        "Ky link hap një faqe, jo një skedar. Duhet link direkt MP3, M4A ose MP4." to R.string.extra_104,
+        "Nga linku" to R.string.extra_105,
+        "Link direkt i një skedari MP3, M4A ose MP4" to R.string.extra_106,
+        "Ngjit" to R.string.extra_107,
+        "Shkarko" to R.string.extra_108,
+        "Punon me linqe direkte, Google Drive dhe Dropbox. Përdor vetëm muzikë që ke leje ta shkarkosh." to R.string.extra_109,
+        "Duke shkarkuar %1\$d / %2\$d · %3\$d%%" to R.string.extra_110,
     )

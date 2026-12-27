@@ -125,6 +125,8 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             vm.scanUsb()
         }
+    var linking by remember { mutableStateOf(false) }
+    if (linking) LinkDialog(vm) { linking = false }
     if (!open) return
     AlertDialog(
         onDismissRequest = close,
@@ -158,6 +160,14 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
                     )
                 }
                 AddOption(
+                    Icons.Default.Link,
+                    tr("Nga linku"),
+                    tr("Link direkt i një skedari MP3, M4A ose MP4"),
+                ) {
+                    close()
+                    linking = true
+                }
+                AddOption(
                     Icons.Default.AudioFile,
                     tr("Zgjidh skedarë"),
                     tr("Këngë ose video; nga videoja merret vetëm zëri"),
@@ -185,6 +195,55 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
             }
         },
         confirmButton = { TextButton(onClick = close) { Text(tr("Mbyll")) } },
+    )
+}
+
+@Composable
+private fun LinkDialog(vm: MusicViewModel, close: () -> Unit) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var link by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(tr("Nga linku")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    link,
+                    { link = it },
+                    label = { Text("https://…") },
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedButton(
+                    onClick = {
+                        // Reading the clipboard can fail on modified Android builds.
+                        runCatching { clipboard.getText()?.text }.getOrNull()?.let { link = it }
+                    },
+                    modifier = Modifier.heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Default.ContentPaste, null)
+                    Text(tr("Ngjit"), Modifier.padding(start = 8.dp))
+                }
+                Text(
+                    tr("Punon me linqe direkte, Google Drive dhe Dropbox. Përdor vetëm muzikë që ke leje ta shkarkosh."),
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    vm.importLinks(link)
+                    close()
+                },
+                enabled = link.isNotBlank(),
+            ) {
+                Text(tr("Shkarko"))
+            }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(tr("Anulo")) } },
     )
 }
 
@@ -362,13 +421,17 @@ fun ImportStatus(vm: MusicViewModel) {
     progress?.let {
         Column(Modifier.padding(bottom = 8.dp)) {
             Text(
-                if (it.total == 0) tr("Duke kërkuar…")
+                if (it.percent != null)
+                    tr("Duke shkarkuar %1\$d / %2\$d · %3\$d%%", it.done + 1, it.total, it.percent)
+                else if (it.total == 0) tr("Duke kërkuar…")
                 else tr("Duke shtuar %1\$d / %2\$d…", it.done, it.total),
                 fontSize = 13.sp,
                 color = Muted,
             )
             LinearProgressIndicator(
-                progress = { if (it.total == 0) 0f else it.done.toFloat() / it.total },
+                progress = {
+                    if (it.total == 0) 0f else (it.done + (it.percent ?: 0) / 100f) / it.total
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

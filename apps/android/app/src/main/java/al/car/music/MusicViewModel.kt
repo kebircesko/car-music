@@ -650,6 +650,59 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun importLinks(pasted: String) {
+        val links = LinkImport.links(pasted)
+        if (links.isEmpty()) {
+            _message.value = text("Ngjit një link që fillon me http ose https.")
+            return
+        }
+        if (_importing.value != null) return
+        _importing.value = ImportProgress(0, links.size, 0)
+        viewModelScope.launch {
+            var added = 0
+            var existing = 0
+            var failed = 0
+            var pages = 0
+            try {
+                withContext(Dispatchers.IO) {
+                    links.forEachIndexed { index, link ->
+                        ensureActive()
+                        try {
+                            val fresh =
+                                LinkImport.open(
+                                    link,
+                                    { _importing.value = ImportProgress(index, links.size, it) },
+                                ) { name, input ->
+                                    runBlocking { LocalImport.add(app, name, input) }
+                                }
+                            if (fresh) added++ else existing++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: LinkImport.NotAFile) {
+                            pages++
+                        } catch (e: Exception) {
+                            android.util.Log.w("LinkImport", "Download failed", e)
+                            failed++
+                        }
+                    }
+                    refreshStorage()
+                }
+                _message.value =
+                    if (pages == links.size)
+                        text("Ky link hap një faqe, jo një skedar. Duhet link direkt MP3, M4A ose MP4.")
+                    else
+                        text(
+                            "U shtuan %1\$d · ekzistonin %2\$d · dështuan %3\$d",
+                            added,
+                            existing,
+                            failed + pages,
+                        )
+            } finally {
+                _importing.value = null
+            }
+        }
+    }
+
     fun pickerMissing() {
         _message.value = text("Kjo autoradio nuk ka zgjedhës skedarësh. Përdor lidhjen me laptopin.")
     }
