@@ -46,6 +46,7 @@ class PlaybackService : MediaSessionService() {
                 }
         )
     private var failures = 0
+    private var outputFailed = false
 
     override fun onCreate() {
         super.onCreate()
@@ -124,6 +125,11 @@ class PlaybackService : MediaSessionService() {
                         events.contains(Player.EVENT_IS_PLAYING_CHANGED)) persist()
                 }
 
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    // This song opened, so earlier damaged ones no longer count.
+                    if (playbackState == Player.STATE_READY && !outputFailed) failures = 0
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     val id = player.currentMediaItem?.mediaId ?: return
                     if (++failures > 5) {
@@ -133,6 +139,7 @@ class PlaybackService : MediaSessionService() {
                     }
                     // Audio output errors (5xxx) come from the head unit, not from the song.
                     val outputError = error.errorCode in 5000..5999
+                    outputFailed = outputError
                     scope.launch {
                         if (outputError) delay(1000)
                         else withContext(Dispatchers.IO) { markIfDamaged(id) }
@@ -183,7 +190,10 @@ class PlaybackService : MediaSessionService() {
             while (isActive) {
                 delay(1000)
                 recordListening()
-                if (player.isPlaying && player.currentPosition > 5000) failures = 0
+                if (player.isPlaying && player.currentPosition > 5000) {
+                    failures = 0
+                    outputFailed = false
+                }
                 if (++tick % 10 == 0) persist() // Every 10s: avoids flooding slow car flash storage.
             }
         }

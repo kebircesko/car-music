@@ -249,7 +249,7 @@ fun SongList(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        vm.deleteLocal(song)
+                        vm.deleteLocal(listOf(song))
                         delete = null
                     }
                 ) {
@@ -727,6 +727,7 @@ fun SettingsScreen(vm: MusicViewModel) {
                 Switch(metered, { vm.metered(it) })
             }
         }
+        AutoPlaySetting(vm)
         ProblemReport()
         Text(
             tr(

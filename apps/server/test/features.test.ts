@@ -210,7 +210,6 @@ test("device reports are authenticated, upserted and do not change manifests", a
     totalSongs: 2,
     downloadedBytes: audio.length,
     totalBytes: audio.length + otherAudio.length,
-    lastSyncAt: null,
   };
   await request(source.app)
     .post("/api/devices/report")

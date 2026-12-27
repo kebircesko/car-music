@@ -173,7 +173,7 @@ fun MusicApp(vm: MusicViewModel = viewModel()) {
                             "Tani luhet" -> NowPlaying(vm)
                             "Radha" -> QueueScreen(vm)
                             "Këngët" -> {
-                                ImportButtons(vm)
+                                MusicActions(vm, songs)
                                 Choices(
                                     listOf("Të gjitha", "Të preferuarat"),
                                     songFilter,
@@ -387,7 +387,11 @@ private fun MiniPlayer(vm: MusicViewModel, open: () -> Unit) {
             }
             if (player.duration > 0)
                 LinearProgressIndicator(
-                    progress = { (player.position.toFloat() / player.duration).coerceIn(0f, 1f) },
+                    // Read again after the check above: duration may already be 0 (0/0 = NaN crashes).
+                    progress = {
+                        (player.position.toFloat() / player.duration.coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
+                    },
                     modifier = Modifier.fillMaxWidth().height(2.dp),
                     color = Accent,
                     trackColor = Line,

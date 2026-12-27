@@ -25,11 +25,13 @@ object ServerDiscovery {
             .distinct()
             .filter { it !in ownAddresses }
 
-    private fun ownAddresses(): List<String> =
+    /** Wi-Fi/hotspot/cable first: mobile-data addresses are not reachable from a phone. */
+    fun ownAddresses(): List<String> =
         NetworkInterface.getNetworkInterfaces()
             ?.toList()
             .orEmpty()
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .sortedBy { if (it.name.startsWith("wl") || it.name.startsWith("ap")) 0 else if (it.name.startsWith("eth")) 1 else 2 }
             .flatMap { it.inetAddresses.toList() }
             .filter { it is Inet4Address && it.isSiteLocalAddress }
             .mapNotNull { it.hostAddress }

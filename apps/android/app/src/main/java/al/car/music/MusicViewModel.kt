@@ -39,6 +39,8 @@ data class NowPlayingState(
     val queueIndex: Int = -1,
 )
 
+data class PhoneUploadState(val url: String, val received: Int = 0, val last: String = "")
+
 data class StorageState(val used: Long = 0, val free: Long = 0, val partial: Long = 0)
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -177,6 +179,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             while (isActive) {
                 updatePlayer()
+                continueLastSong()
                 _audio.value = audioSnapshot()
                 delay(500)
             }
@@ -334,6 +337,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun play(queue: List<SongEntity>, id: String) {
+        continueUntil = 0
         viewModelScope.launch {
             // File checks for the whole library stay off the main thread.
             val ready =
@@ -356,6 +360,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggle() {
+        continueUntil = 0
         controller?.let { if (it.isPlaying) it.pause() else resume() }
     }
 
@@ -520,6 +525,92 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importFolder(tree: Uri) = import { LocalImport.filesIn(app, tree) }
 
+    private val _usbFound = MutableStateFlow<List<File>?>(null)
+    /** Songs found on USB, waiting for confirmation. */
+    val usbFound = _usbFound.asStateFlow()
+
+    fun scanUsb() {
+        if (_importing.value != null) return
+        _importing.value = ImportProgress(0, 0)
+        viewModelScope.launch {
+            val found =
+                withContext(Dispatchers.IO) {
+                    runCatching { UsbMusic.find(app) }.getOrDefault(emptyList())
+                }
+            _importing.value = null
+            if (found.isEmpty())
+                _message.value = text("Nuk u gjet muzikë në USB. Kontrollo USB-në ose provo “Zgjidh skedarë”.")
+            else _usbFound.value = found
+        }
+    }
+
+    fun confirmUsb(add: Boolean) {
+        val files = _usbFound.value.orEmpty()
+        _usbFound.value = null
+        if (add) importFiles(files.map { Uri.fromFile(it) })
+    }
+
+    private var phoneServer: PhoneUpload? = null
+    private val _phone = MutableStateFlow<PhoneUploadState?>(null)
+    val phone = _phone.asStateFlow()
+
+    fun startPhoneUpload() {
+        if (_phone.value != null) return
+        viewModelScope.launch {
+            val address =
+                withContext(Dispatchers.IO) {
+                    runCatching { ServerDiscovery.ownAddresses().firstOrNull() }.getOrNull()
+                }
+            if (address == null) {
+                _message.value = text("Lidhe autoradion me Wi-Fi ose hotspot fillimisht.")
+                return@launch
+            }
+            if (phoneServer != null) return@launch
+            try {
+                val server =
+                    PhoneUpload { name, input ->
+                        runBlocking { LocalImport.add(app, name, input) }
+                            .also { added ->
+                                if (added)
+                                    _phone.update { it?.copy(received = it.received + 1, last = name) }
+                            }
+                    }
+                phoneServer = server
+                _phone.value = PhoneUploadState("http://$address:${server.port}/${server.token}")
+            } catch (e: Exception) {
+                _message.value = text("Shtimi dështoi: %1\$s", e.message.orEmpty())
+            }
+        }
+    }
+
+    fun stopPhoneUpload() {
+        phoneServer?.let { server -> app.scope.launch { server.close() } }
+        phoneServer = null
+        _phone.value = null
+    }
+
+    private val _autoPlay = MutableStateFlow(app.settings.autoPlay)
+    val autoPlay = _autoPlay.asStateFlow()
+
+    fun autoPlay(value: Boolean) {
+        app.settings.autoPlay = value
+        _autoPlay.value = value
+    }
+
+    // The service restores the last queue shortly after connecting; any user action cancels this.
+    private var continueUntil =
+        if (app.settings.autoPlay) android.os.SystemClock.elapsedRealtime() + 15_000 else 0L
+
+    private fun continueLastSong() {
+        val c = controller ?: return
+        if (continueUntil == 0L) return
+        if (android.os.SystemClock.elapsedRealtime() > continueUntil || c.isPlaying) continueUntil = 0
+        else if (c.mediaItemCount > 0) {
+            continueUntil = 0
+            resume()
+        }
+    }
+
     fun pickerMissing() {
         _message.value = text("Kjo autoradio nuk ka zgjedhës skedarësh. Përdor lidhjen me laptopin.")
     }
@@ -650,30 +741,32 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteLocal(song: SongEntity) {
-        if (!song.remoteRemoved && !song.isLocal) return
+    fun deleteLocal(songs: List<SongEntity>) {
+        val removable = songs.filter { it.remoteRemoved || it.isLocal }
+        if (removable.isEmpty()) return
+        val ids = removable.map { it.id }.toSet()
         viewModelScope.launch {
             controller?.let { c ->
-                for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId == song.id)
+                for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId in ids)
                     c.removeMediaItem(i)
             }
             withContext(Dispatchers.IO) {
-                song.localPath?.let { path ->
-                    if (app.db.music().songs().none { it.id != song.id && it.localPath == path })
-                        File(path).delete()
+                val used =
+                    app.db.music().songs().filter { it.id !in ids }.mapNotNull { it.localPath }.toSet()
+                val partials = File(app.filesDir, "downloads").listFiles().orEmpty()
+                for (song in removable) {
+                    song.localPath?.let { if (it !in used) File(it).delete() }
+                    song.artworkPath?.let { File(it).delete() }
+                    partials.filter { it.name.startsWith(song.id + "-") }.forEach { it.delete() }
+                    app.db.music().delete(song.id)
                 }
-                song.artworkPath?.let { File(it).delete() }
-                File(app.filesDir, "downloads")
-                    .listFiles()
-                    ?.filter { it.name.startsWith(song.id + "-") }
-                    ?.forEach { it.delete() }
-                app.db.music().delete(song.id)
                 refreshStorage()
             }
         }
     }
 
     override fun onCleared() {
+        stopPhoneUpload()
         MediaController.releaseFuture(future)
         super.onCleared()
     }

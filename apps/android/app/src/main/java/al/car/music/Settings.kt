@@ -19,6 +19,13 @@ class Settings(context: Context) {
             prefs.edit().putBoolean("carMode", value).apply()
         }
 
+    /** Continue the last song when the app is opened. */
+    var autoPlay: Boolean
+        get() = prefs.getBoolean("autoPlay", true)
+        set(value) {
+            prefs.edit().putBoolean("autoPlay", value).apply()
+        }
+
     var equalizerPreset: String
         get() = prefs.getString("equalizerPreset", "off")!!
         set(value) {

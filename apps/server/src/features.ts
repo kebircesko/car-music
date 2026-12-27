@@ -165,7 +165,8 @@ export function installFeatures(
       totalSongs: z.number().int().min(0).max(100000),
       downloadedBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
       totalBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-      lastSyncAt: z.iso.datetime().nullable(),
+      // Android leaves the field out before the first finished sync.
+      lastSyncAt: z.iso.datetime().nullish().default(null),
     })
     .strict()
     .refine(

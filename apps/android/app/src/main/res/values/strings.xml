@@ -213,4 +213,27 @@
     <string name="extra_064">Kjo autoradio nuk ka zgjedhës skedarësh. Përdor lidhjen me laptopin.</string>
     <string name="extra_065">U shtuan %1$d · ekzistonin %2$d · dështuan %3$d</string>
     <string name="extra_066">Shtimi dështoi: %1$s</string>
+    <string name="extra_067">Shto muzikë</string>
+    <string name="extra_068">Fshi këngë</string>
+    <string name="extra_069">Nga telefoni (QR)</string>
+    <string name="extra_070">Skano kodin dhe dërgo këngët pa kabllo</string>
+    <string name="extra_071">Nga USB</string>
+    <string name="extra_072">Gjen vetë të gjitha këngët në USB</string>
+    <string name="extra_073">Zgjidh skedarë</string>
+    <string name="extra_074">Zgjidh dosje</string>
+    <string name="extra_075">U gjetën %1$d këngë në USB. Kopjoji në autoradio? Të dyfishtat kapërcehen.</string>
+    <string name="extra_076">Kopjo</string>
+    <string name="extra_077">Nuk u gjet muzikë në USB. Kontrollo USB-në ose provo “Zgjidh skedarë”.</string>
+    <string name="extra_078">Lidhe autoradion me Wi-Fi ose hotspot fillimisht.</string>
+    <string name="extra_079">Lidhe telefonin në të njëjtin Wi-Fi ose hotspot, skano kodin dhe zgjidh këngët. Mbaje këtë dritare hapur.</string>
+    <string name="extra_080">Të pranuara: %1$d</string>
+    <string name="extra_081">Përfundo</string>
+    <string name="extra_082">Vetëm këngët e shtuara në këtë pajisje ose të hequra nga serveri mund të fshihen këtu.</string>
+    <string name="extra_083">Zgjidh të gjitha</string>
+    <string name="extra_084">Hiqi zgjedhjet</string>
+    <string name="extra_085">Fshi %1$d këngë</string>
+    <string name="extra_086">Këngët e zgjedhura fshihen përgjithmonë nga kjo pajisje.</string>
+    <string name="extra_087">Vazhdo muzikën automatikisht</string>
+    <string name="extra_088">Kur hapet aplikacioni, vazhdon kënga e fundit aty ku ka mbetur.</string>
+    <string name="extra_089">Duke kërkuar…</string>
 </resources>

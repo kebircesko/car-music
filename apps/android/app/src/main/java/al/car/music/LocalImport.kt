@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -15,6 +16,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.withLock
 
 /** Songs added on the device itself; the server does not know about them. */
 val SongEntity.isLocal
@@ -25,6 +27,7 @@ data class ImportProgress(val done: Int, val total: Int)
 data class ImportResult(val added: Int, val existing: Int, val failed: Int)
 
 object LocalImport {
+    private val commit = kotlinx.coroutines.sync.Mutex()
     private val extensions = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
 
     fun isAudio(name: String, mime: String?) =
@@ -69,32 +72,49 @@ object LocalImport {
         progress: (ImportProgress) -> Unit,
     ): ImportResult {
         val partials = File(app.filesDir, "downloads").apply { mkdirs() }
-        partials.listFiles()?.filter { it.name.startsWith("import-") }?.forEach { it.delete() }
+        // Leftovers of an interrupted import; a phone upload may be writing a fresh one right now.
+        val old = System.currentTimeMillis() - 60 * 60 * 1000
+        partials
+            .listFiles()
+            ?.filter { it.name.startsWith("import-") && it.lastModified() < old }
+            ?.forEach { it.delete() }
         var added = 0
         var existing = 0
         var failed = 0
         uris.forEachIndexed { index, uri ->
             currentCoroutineContext().ensureActive()
             progress(ImportProgress(index, uris.size))
-            val temp = File(partials, "import-${UUID.randomUUID()}")
             try {
-                if (add(app, uri, temp)) added++ else existing++
+                val input =
+                    app.contentResolver.openInputStream(uri) ?: throw IOException("Unreadable file")
+                if (add(app, displayName(app, uri), input)) added++ else existing++
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 android.util.Log.w("LocalImport", "Import failed", error)
                 failed++
-            } finally {
-                temp.delete()
             }
         }
         return ImportResult(added, existing, failed)
     }
 
-    private suspend fun add(app: CarMusicApp, uri: Uri, temp: File): Boolean {
+    /** Copies one song into the library; false when it is already there. */
+    suspend fun add(app: CarMusicApp, name: String, source: InputStream): Boolean {
+        val temp =
+            File(
+                File(app.filesDir, "downloads").apply { mkdirs() },
+                "import-${UUID.randomUUID()}",
+            )
+        return try {
+            val sha = source.use { copy(app, it, temp) }
+            commit.withLock { store(app, name, temp, sha) }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun copy(app: CarMusicApp, input: InputStream, temp: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        (app.contentResolver.openInputStream(uri) ?: throw IOException("Unreadable file")).use {
-            input ->
             temp.outputStream().use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
@@ -106,8 +126,10 @@ object LocalImport {
                 }
                 output.fd.sync()
             }
-        }
-        val sha = digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun store(app: CarMusicApp, name: String, temp: File, sha: String): Boolean {
         val dao = app.db.music()
         val known = dao.songs().firstOrNull { it.sha256 == sha }
         if (known?.localPath?.let { File(it).isFile } == true) return false
@@ -139,7 +161,7 @@ object LocalImport {
             dao.save(
                 SongEntity(
                     id = id,
-                    title = title.ifEmpty { displayName(app, uri) },
+                    title = title.ifEmpty { name.substringBeforeLast('.').ifBlank { "Audio" } },
                     artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
                     album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
                     duration = duration / 1000.0,
@@ -168,7 +190,5 @@ object LocalImport {
                     ?.use { if (it.moveToFirst()) it.getString(0) else null }
             }
             .getOrNull()
-            .orEmpty()
-            .substringBeforeLast('.')
-            .ifBlank { "Audio" }
+            ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')
 }
