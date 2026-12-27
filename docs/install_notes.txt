@@ -1,0 +1,49 @@
+MËNYRA E RE (0.9.0)
+
+A) Pa laptop: Car Music → Këngët → "Shto këngë" ose "Shto dosje" → zgjidh MP3-të nga USB-ja.
+
+B) Me laptop:
+1. Lidhi laptopin dhe autoradion në të njëjtin Wi-Fi/hotspot.
+2. Në dosjen car-music: npm start
+3. Hap http://localhost:3000 → Biblioteka për ngarkim → Pajisjet → "Lidh autoradion".
+4. Në autoradio: Cilësimet → Cilësimet → shkruaj kodin 6-shifror. Bëhet vetëm herën e parë.
+
+Instalimi i APK-së: npm run share:apk, pastaj hap në autoradio adresën me portën 8080.
+Instaloje mbi versionin e vjetër; mos e çinstalo, se fshihen këngët.
+
+----- MËNYRA E VJETËR -----
+Lidhi laptopin dhe autoradion me të njëjtin Wi-Fi ose hotspot të telefonit.
+
+2. Në laptop, hape terminalin e parë dhe nise serverin:
+cd /home/kebir/Desktop/muzik_player_apk/car-music
+npm run dev:server
+Lëre këtë terminal të hapur.
+
+3. Hape një terminal të dytë dhe nise adminpanelin:
+cd /home/kebir/Desktop/muzik_player_apk/car-music
+npm run dev:admin
+Në shfletuesin e laptopit hap:
+http://localhost:5173
+Hyr me llogarinë e mëparshme. Te Ngarkimi / Upload, zgjidhi MP3-të dhe prit derisa ngarkimi e verifikimi të përfundojnë. 
+Këngët që tashmë janë në bibliotekën e laptopit s’duhet t’i ngarkosh përsëri.
+
+4. Gjeje IP-në e laptopit me këtë komandë:
+hostname -I
+Përdor IP-në e lidhjes Wi-Fi/hotspot, për shembull 192.168.1.25.
+
+5. Në autoradio, hape Car Music → Cilësimet.
+Vendos:
+Adresa e serverit: http://192.168.1.25:3000
+Përdoruesi: admin
+Fjalëkalimi: ai që ke përdorur më herët
+Zëvendëso IP-në e shembullit me IP-në tënde. Aktivizo Shkarkim përmes hotspotit, pastaj prek Lidhu dhe sinkronizo. 
+Prit te Shkarkimet derisa këngët të përfundojnë.
+
+6. Pas shkarkimit, mund ta fikësh laptopin. Muzikat në autoradio luhen offline. 
+Serverin e nis përsëri vetëm kur don me sinkronizu ndryshime.
+Nëse duhet ta instalosh edhe APK-në, në një terminal të tretë nise:
+cd /home/kebir/Desktop/muzik_player_apk/car-music
+npm run share:apk
+Hape në shfletuesin e autoradios adresën që shfaqet me portën 8080 dhe instaloje mbi versionin ekzistues.
+
+Portat: 5173 për adminpanelin, 3000 për sync të muzikave, 8080 vetëm për shkarkimin e APK-së.

@@ -1,0 +1,5 @@
+-keep class al.car.music.RemoteSong { *; }
+-keep class al.car.music.RemotePlaylist { *; }
+-keep class al.car.music.Manifest { *; }
+-keep class al.car.music.Tokens { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod

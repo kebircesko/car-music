@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+storage/*
+!storage/music/
+storage/music/*
+!storage/music/.gitkeep
+apps/android/.gradle/
+apps/android/**/build/
+apps/android/local.properties
+.tooling/
+*.jks
+*.keystore
+*.log
+
+*.tsbuildinfo
+output/

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="sq">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebir Çesko · Intro</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+body{display:grid;place-items:center;cursor:pointer}
+img{width:88vw;max-height:65vh;object-fit:contain;pointer-events:none}
+.play img{animation:travel 3.2s linear both,fade 3.2s linear both}
+@keyframes travel{0%{transform:translateX(-110vw) scale(.94);animation-timing-function:cubic-bezier(.33333,1,.66667,1)}38%{transform:translateX(0) scale(1)}68%{transform:translateX(0) scale(1);animation-timing-function:cubic-bezier(.33333,0,.66667,0)}100%{transform:translateX(110vw) scale(1)}}
+@keyframes fade{0%{opacity:0}10%,88%{opacity:1}100%{opacity:0}}
+</style>
+<body class="play" title="Prek për ta riluajtur animacionin">
+<img src="../app/src/main/res/drawable-nodpi/intro_signature.png" alt="Kebir Çesko">
+<script>document.body.addEventListener('click',()=>{document.body.classList.remove('play');void document.body.offsetWidth;document.body.classList.add('play')})</script>
+</body>
+</html>

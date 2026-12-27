@@ -1,0 +1,27 @@
+{
+  "name": "car-music",
+  "private": true,
+  "workspaces": [
+    "apps/server",
+    "apps/admin",
+    "packages/shared"
+  ],
+  "scripts": {
+    "start": "npm run build && npm run start -w @car-music/server",
+    "dev:server": "npm run dev -w @car-music/server",
+    "dev:admin": "npm run dev -w @car-music/admin",
+    "build": "npm run build -w @car-music/server && npm run build -w @car-music/admin",
+    "test": "npm run test -w @car-music/server",
+    "test:library": "node scripts/verify-library.mjs",
+    "share:apk": "node scripts/share-apk.mjs",
+    "setup": "node scripts/setup.mjs",
+    "format": "prettier --write \"apps/server/{src,test}/**/*.ts\" \"apps/admin/src/**/*.{ts,tsx,css}\" \"apps/admin/vite.config.ts\" \"packages/shared/*.ts\" \"scripts/*.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "prettier": "^3.9.9"
+  }
+}

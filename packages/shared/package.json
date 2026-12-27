@@ -1,0 +1,6 @@
+{
+  "name": "@car-music/shared",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}
