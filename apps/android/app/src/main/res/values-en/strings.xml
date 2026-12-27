@@ -244,4 +244,9 @@
     <string name="extra_095">Also take the sound from %1$d videos</string>
     <string name="extra_096">Songs or videos; only the sound of a video is kept</string>
     <string name="extra_097">Send songs or videos wirelessly</string>
+    <string name="extra_098">Offer this phone\'s songs in the panel</string>
+    <string name="extra_099">The laptop panel sees the list of MP3s and you choose there which to upload.</string>
+    <string name="extra_100">Waiting for the laptop…</string>
+    <string name="extra_101">Sending · %1$d left</string>
+    <string name="extra_102">Connected · %1$d songs listed</string>
 </resources>

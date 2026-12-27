@@ -502,3 +502,29 @@ progress::-moz-progress-bar {
   height: 20px;
   margin: 0;
 }
+.phone-offer {
+  margin-bottom: 20px;
+}
+.phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.phone-songs {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.phone-songs label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.phone-songs input {
+  width: auto;
+}

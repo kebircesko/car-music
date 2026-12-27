@@ -118,9 +118,17 @@ class SyncWorker(context: Context, parameters: WorkerParameters) :
                     app.db.withTransaction {
                         val old = dao.songs().associateBy { it.id }
                         val ids = manifest.songs.map { it.id }.toSet()
+                        // A song added here and later uploaded comes back with a server id: the
+                        // local copy becomes that song instead of appearing twice.
+                        val local = old.values.filter { it.isLocal }.associateBy { it.sha256 }
+                        val adopted =
+                            manifest.songs
+                                .filter { it.id !in old }
+                                .mapNotNull { r -> local[r.sha256]?.let { it.id to r.id } }
+                                .toMap()
                         dao.saveAll(
                             manifest.songs.map { remote ->
-                                val prior = old[remote.id]
+                                val prior = old[remote.id] ?: local[remote.sha256]
                                 SongEntity(
                                     remote.id,
                                     remote.title,
@@ -166,6 +174,16 @@ class SyncWorker(context: Context, parameters: WorkerParameters) :
                         for (song in old.values.filter { it.id !in ids && !it.isLocal }) dao.save(
                             song.copy(remoteRemoved = true)
                         )
+                        if (adopted.isNotEmpty()) {
+                            for (list in dao.playlists().filter { !it.remote }) {
+                                val ids = playlistIds(list)
+                                if (ids.any { it in adopted })
+                                    dao.savePlaylist(
+                                        list.copy(songIds = Gson().toJson(ids.map { adopted[it] ?: it }))
+                                    )
+                            }
+                            for (id in adopted.keys) dao.delete(id)
+                        }
                         dao.clearRemotePlaylists()
                         for (list in manifest.playlists) dao.savePlaylist(
                             PlaylistEntity(list.id, list.name, Gson().toJson(list.songIds), true)

@@ -18,6 +18,15 @@ interface MusicApi {
 
     @POST("api/auth/pair") suspend fun pair(@Body code: Map<String, String>): Tokens
 
+    @POST("api/phone/offer")
+    suspend fun offer(@Body offer: SongOffer): retrofit2.Response<Unit>
+
+    @GET("api/phone/wanted")
+    suspend fun wanted(@Query("deviceId") deviceId: String): retrofit2.Response<WantedSongs>
+
+    @POST("api/phone/done")
+    suspend fun done(@Body result: SongDone): retrofit2.Response<Unit>
+
     @GET("api/sync/manifest")
     suspend fun manifest(@Header("If-None-Match") etag: String?): retrofit2.Response<Manifest>
 }

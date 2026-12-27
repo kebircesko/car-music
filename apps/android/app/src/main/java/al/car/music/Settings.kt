@@ -21,6 +21,13 @@ class Settings(context: Context) {
             prefs.edit().putBoolean("carMode", value).apply()
         }
 
+    /** Offer this phone's songs to the laptop panel. */
+    var shareSongs: Boolean
+        get() = prefs.getBoolean("shareSongs", false)
+        set(value) {
+            prefs.edit().putBoolean("shareSongs", value).apply()
+        }
+
     /** Continue the last song when the app is opened. */
     var autoPlay: Boolean
         get() = prefs.getBoolean("autoPlay", true)

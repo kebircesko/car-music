@@ -281,3 +281,62 @@ test("pairing code signs in once and dies after wrong guesses", async () => {
   for (let i = 0; i < 5; i++) await pair(wrong).expect(401);
   await pair(next).expect(401);
 });
+test("phone offers songs and sends only what the panel requests", async () => {
+  const deviceId = "0f0f0f0f-0000-4000-8000-000000000001";
+  const get = (path: string) => request(app.app).get(path).set(auth());
+  const post = (path: string, body: object) =>
+    request(app.app).post(path).set(auth()).send(body);
+  await request(app.app).get("/api/phone/offers").expect(401);
+  await get(`/api/phone/wanted?deviceId=${deviceId}`).expect(404);
+  const row = app.db
+    .prepare("SELECT size,filename FROM songs WHERE deleted=0 LIMIT 1")
+    .get() as { size: number; filename: string };
+  const stored = await readFile(join(root, "storage/music", row.filename));
+  const middle = Math.floor(row.size / 2);
+  const print = createHash("sha256")
+    .update(stored.subarray(middle, middle + 65536))
+    .digest("hex");
+  const song = (key: string, size: number, print: string) => ({
+    key,
+    title: key,
+    artist: "",
+    size,
+    print,
+  });
+  const offer = {
+    deviceId,
+    name: "Telefoni",
+    songs: [
+      song("have", row.size, print),
+      song("a", row.size, "a".repeat(64)),
+      song("b", 999002, print),
+    ],
+  };
+  await post("/api/phone/offer", offer).expect(204);
+  const offers = async () =>
+    (await get("/api/phone/offers").expect(200)).body[0];
+  assert.deepEqual(
+    (await offers()).songs.map((s: { key: string }) => s.key),
+    ["a", "b"],
+  );
+  const wanted = async () =>
+    (await get(`/api/phone/wanted?deviceId=${deviceId}`).expect(200)).body
+      .wanted;
+  assert.deepEqual(await wanted(), []);
+  await post("/api/phone/request", { deviceId, keys: ["a", "unknown"] }).expect(
+    204,
+  );
+  assert.deepEqual(await wanted(), ["a"]);
+  await post("/api/phone/offer", offer).expect(204);
+  assert.deepEqual(await wanted(), ["a"]);
+  await post("/api/phone/done", { deviceId, key: "a", error: "bad" }).expect(
+    204,
+  );
+  assert.deepEqual(await wanted(), []);
+  assert.equal((await offers()).songs[0].error, "bad");
+  await post("/api/phone/request", { deviceId, keys: ["b"] }).expect(204);
+  await post("/api/phone/request", { deviceId, keys: [], cancel: true }).expect(
+    204,
+  );
+  assert.deepEqual(await wanted(), []);
+});

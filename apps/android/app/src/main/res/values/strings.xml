@@ -244,4 +244,9 @@
     <string name="extra_095">Merr zërin edhe nga %1$d video</string>
     <string name="extra_096">Këngë ose video; nga videoja merret vetëm zëri</string>
     <string name="extra_097">Dërgo këngë ose video pa kabllo</string>
+    <string name="extra_098">Ofro këngët e këtij telefoni në panel</string>
+    <string name="extra_099">Paneli i laptopit sheh listën e MP3-ve dhe ti zgjedh aty cilat ngarkohen.</string>
+    <string name="extra_100">Duke pritur laptopin…</string>
+    <string name="extra_101">Duke dërguar · mbeten %1$d</string>
+    <string name="extra_102">E lidhur · %1$d këngë në listë</string>
 </resources>

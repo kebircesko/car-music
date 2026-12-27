@@ -103,4 +103,9 @@ internal val extraStringIds =
         "Merr zërin edhe nga %1\$d video" to R.string.extra_095,
         "Këngë ose video; nga videoja merret vetëm zëri" to R.string.extra_096,
         "Dërgo këngë ose video pa kabllo" to R.string.extra_097,
+        "Ofro këngët e këtij telefoni në panel" to R.string.extra_098,
+        "Paneli i laptopit sheh listën e MP3-ve dhe ti zgjedh aty cilat ngarkohen." to R.string.extra_099,
+        "Duke pritur laptopin…" to R.string.extra_100,
+        "Duke dërguar · mbeten %1\$d" to R.string.extra_101,
+        "E lidhur · %1\$d këngë në listë" to R.string.extra_102,
     )

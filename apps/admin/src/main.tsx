@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import type { Song, Playlist, Tokens } from "../../../packages/shared/index";
 import { api, errorText, loggedIn, setTokens } from "./api";
 import "./style.css";
+import { PhoneOffers } from "./PhoneOffers";
 import { DeviceScreen, BackupScreen, BulkEditor } from "./LibraryTools";
 const bytes = (n: number) =>
   new Intl.NumberFormat("sq", { maximumFractionDigits: 1 }).format(
@@ -355,6 +356,9 @@ function App() {
           <p className="success" role="status">
             {message}
           </p>
+        )}
+        {(tab === "library" || tab === "devices") && (
+          <PhoneOffers onAdded={() => void load()} />
         )}
         {tab === "library" && (
           <section

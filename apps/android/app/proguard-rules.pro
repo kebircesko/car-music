@@ -1,3 +1,8 @@
+-keep class al.car.music.SongDone { *; }
+-keep class al.car.music.WantedSongs { *; }
+-keep class al.car.music.SongOffer { *; }
+-keep class al.car.music.SharedSong { *; }
+-keep class al.car.music.DeviceReport { *; }
 -keep class al.car.music.RemoteSong { *; }
 -keep class al.car.music.RemotePlaylist { *; }
 -keep class al.car.music.Manifest { *; }

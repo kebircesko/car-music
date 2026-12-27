@@ -651,6 +651,7 @@ fun SettingsScreen(vm: MusicViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         PairCard(vm)
+        ShareCard(vm)
         AppearanceSettings(dark, language, vm)
         AudioSettings(vm)
         DeviceSettings(vm)

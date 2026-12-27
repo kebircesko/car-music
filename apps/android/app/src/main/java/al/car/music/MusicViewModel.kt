@@ -587,6 +587,47 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _phone.value = null
     }
 
+    private val _shareSongs =
+        MutableStateFlow(app.settings.shareSongs && PhoneShare.permitted(app))
+    val shareSongs = _shareSongs.asStateFlow()
+    private val _shareState = MutableStateFlow(ShareState())
+    val shareState = _shareState.asStateFlow()
+
+    fun shareSongs(value: Boolean) {
+        app.settings.shareSongs = value
+        _shareSongs.value = value
+        if (value && app.settings.baseUrl.isBlank())
+            _message.value = text("Lidhu me laptopin me kod")
+    }
+
+    init {
+        viewModelScope.launch {
+            _shareSongs.collectLatest { on ->
+                _shareState.value = ShareState()
+                if (!on) return@collectLatest
+                val share = PhoneShare(app) { _shareState.value = it }
+                withContext(Dispatchers.IO) {
+                    while (isActive) {
+                        val wait =
+                            if (app.settings.baseUrl.isBlank() || app.settings.refreshToken.isBlank())
+                                5_000L
+                            else
+                                try {
+                                    share.round()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    // Laptop off or another network: try again quietly.
+                                    _shareState.update { it.copy(connected = false) }
+                                    10_000L
+                                }
+                        delay(wait)
+                    }
+                }
+            }
+        }
+    }
+
     private val _autoPlay = MutableStateFlow(app.settings.autoPlay)
     val autoPlay = _autoPlay.asStateFlow()
 

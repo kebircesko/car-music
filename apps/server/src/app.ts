@@ -11,6 +11,7 @@ import { parseFile } from "music-metadata";
 import { z } from "zod";
 import { installFeatures } from "./features.js";
 import { backupRoutes } from "./backups.js";
+import { phoneRoutes } from "./phone.js";
 import { loudnessQueue } from "./loudness.js";
 import { randomInt, randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile, readdir, stat, rm } from "node:fs/promises";
@@ -77,6 +78,8 @@ export async function createApp(config: Config) {
     }),
   );
   app.use(cors({ origin: config.origin }));
+  // A long song list from a phone is larger than any other request.
+  app.use("/api/phone/offer", express.json({ limit: "5mb" }));
   app.use(express.json({ limit: "1mb" }));
   app.use((req, res, next) => {
     const start = Date.now();
@@ -197,6 +200,7 @@ export async function createApp(config: Config) {
   });
   backups.install(app);
   installFeatures(app, db, storage, tempDir);
+  phoneRoutes(app, db, storage);
   const publicSong = (s: SongRow) => ({
     id: s.id,
     title: s.title,

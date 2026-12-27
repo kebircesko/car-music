@@ -419,6 +419,50 @@ fun PairCard(vm: MusicViewModel) {
     }
 }
 
+/** Lets the laptop panel ask for songs that exist only on this phone. */
+@Composable
+fun ShareCard(vm: MusicViewModel) {
+    val context = LocalContext.current
+    val enabled by vm.shareSongs.collectAsStateWithLifecycle()
+    val state by vm.shareState.collectAsStateWithLifecycle()
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            vm.shareSongs(it)
+        }
+    Surface(shape = RoundedCornerShape(20.dp), color = Panel) {
+        Row(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    tr("Ofro këngët e këtij telefoni në panel"),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
+                Text(
+                    when {
+                        !enabled ->
+                            tr("Paneli i laptopit sheh listën e MP3-ve dhe ti zgjedh aty cilat ngarkohen.")
+                        !state.connected -> tr("Duke pritur laptopin…")
+                        state.sending > 0 -> tr("Duke dërguar · mbeten %1\$d", state.sending)
+                        else -> tr("E lidhur · %1\$d këngë në listë", state.offered)
+                    },
+                    color = if (state.connected) Accent else Muted,
+                    fontSize = 12.sp,
+                )
+            }
+            Switch(
+                enabled,
+                {
+                    if (!it || PhoneShare.permitted(context)) vm.shareSongs(it)
+                    else permission.launch(PhoneShare.permission)
+                },
+            )
+        }
+    }
+}
+
 @Composable
 fun ProblemReport() {
     val context = LocalContext.current
