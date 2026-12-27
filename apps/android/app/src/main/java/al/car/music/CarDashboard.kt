@@ -3,14 +3,7 @@ package al.car.music
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.net.Uri
-import android.os.Bundle
-import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,7 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -27,14 +21,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -44,278 +37,167 @@ private fun Context.openSettings(intent: Intent) {
 }
 
 /** Never turn an absent, stale, or invalid speed into a stationary reading. */
-internal fun liveSpeedKmh(speedMps: Float, hasSpeed: Boolean, ageMs: Long): Int? =
-    if (!hasSpeed || !speedMps.isFinite() || speedMps < 0 || ageMs !in 0..5_000) null
+internal fun liveSpeedKmh(
+    speedMps: Float,
+    hasSpeed: Boolean,
+    ageMs: Long,
+    maxAgeMs: Long = 5_000,
+): Int? =
+    if (!hasSpeed || !speedMps.isFinite() || speedMps < 0 || ageMs !in 0..maxAgeMs) null
     else (speedMps * 3.6f).roundToInt()
 
+private class SpeedView(val value: String, val status: String, val action: (() -> Unit)?)
+
 @Composable
-fun CarDashboard(banner: Boolean = false) {
+private fun rememberSpeed(): SpeedView {
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val manager =
-        remember(context) { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
-    var permitted by remember { mutableStateOf(false) }
-    var enabled by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf(false) }
-    var fix by remember { mutableStateOf<Location?>(null) }
-    // Receipt time on our own clock: many head units report a wrong elapsedRealtimeNanos.
-    var receivedAt by remember { mutableLongStateOf(0L) }
-    // Fallback for GPS chips that send positions without a speed value.
-    var derivedMps by remember { mutableStateOf<Float?>(null) }
-    var resumed by remember {
-        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-    var permissionRequested by rememberSaveable { mutableStateOf(false) }
-    var permissionRevision by remember { mutableIntStateOf(0) }
+    val state by context.musicApp.speed.state.collectAsStateWithLifecycle()
+    var asked by rememberSaveable { mutableStateOf(false) }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            permissionRequested = true
-            permissionRevision++
+            asked = true
         }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, _ ->
-            resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    val status =
+        when {
+            !state.available -> tr("GPS nuk është në dispozicion")
+            !state.permitted -> tr("Prek për të lejuar GPS-in")
+            state.kmh != null -> "GPS"
+            !state.enabled -> tr("GPS është i fikur · prek")
+            else -> tr("Duke kërkuar GPS · %1\$d satelitë", state.satellites)
         }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    DisposableEffect(resumed, permissionRevision, manager) {
-        fix = null
-        failure = false
-        permitted =
-            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-        enabled =
-            runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }
-                .getOrDefault(false)
-        val listener =
-            object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    val now = SystemClock.elapsedRealtime()
-                    val previous = fix
-                    val seconds = (now - receivedAt) / 1000f
-                    derivedMps =
-                        if (location.hasSpeed()) null
-                        else if (previous != null && seconds in 0.5f..10f)
-                            previous.distanceTo(location) / seconds
-                        else null
-                    fix = location
-                    receivedAt = now
+    val action: (() -> Unit)? =
+        when {
+            !state.available -> null
+            !state.permitted -> {
+                {
+                    if (asked)
+                        context.openSettings(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            )
+                        )
+                    else
+                        permission.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            )
+                        )
                 }
-
-                override fun onProviderEnabled(provider: String) {
-                    enabled = true
-                    fix = null
-                }
-
-                override fun onProviderDisabled(provider: String) {
-                    enabled = false
-                    fix = null
-                }
-
-                @Deprecated("Required on older Android versions")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             }
-        if (resumed && permitted) {
-            try {
-                manager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    1_000L,
-                    0f,
-                    listener,
-                    Looper.getMainLooper(),
-                )
-            } catch (_: SecurityException) {
-                permitted = false
-            } catch (_: RuntimeException) {
-                failure = true
+            !state.enabled -> {
+                { context.openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
             }
+            else -> null
         }
-        onDispose { runCatching { manager.removeUpdates(listener) } }
-    }
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(resumed) {
-        while (resumed) {
-            now = ZonedDateTime.now()
-            elapsed = SystemClock.elapsedRealtime()
+    return SpeedView(state.kmh?.toString() ?: "—", status, action)
+}
+
+@Composable
+private fun rememberClock(): State<ZonedDateTime> =
+    produceState(ZonedDateTime.now()) {
+        while (true) {
+            value = ZonedDateTime.now()
             delay(1_000)
         }
     }
-    val speed =
-        if (resumed && permitted && enabled && !failure)
-            fix?.let {
-                val derived = derivedMps
-                liveSpeedKmh(
-                    if (it.hasSpeed()) it.speed else derived ?: 0f,
-                    it.hasSpeed() || derived != null,
-                    maxOf(elapsed, SystemClock.elapsedRealtime()) - receivedAt,
-                )
-            }
-        else null
-    val english = LocalAppLanguage.current == "en"
-    val status =
-        when {
-            !permitted -> if (english) "Allow precise location" else "Lejo vendndodhjen e saktë"
-            !enabled -> if (english) "GPS is off" else "GPS është i fikur"
-            failure -> if (english) "GPS unavailable" else "GPS nuk është në dispozicion"
-            speed == null -> if (english) "Waiting for GPS…" else "Duke pritur GPS…"
-            else -> if (english) "LIVE · GPS" else "LIVE · GPS"
-        }
-    val locationAction = {
-        if (!permitted) {
-            if (permissionRequested) {
-                context.openSettings(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${context.packageName}"),
-                    )
-                )
-            } else
-                permission.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    )
-                )
-        } else if (!enabled) context.openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+
+private val hours = DateTimeFormatter.ofPattern("HH:mm")
+private val days = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+@Composable
+private fun SpeedText(value: String, size: TextUnit) {
+    Row {
+        Text(
+            value,
+            Modifier.alignByBaseline(),
+            color = Accent,
+            fontSize = size,
+            lineHeight = size,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Text(
+            "km/h",
+            Modifier.alignByBaseline().padding(start = 6.dp),
+            color = Muted,
+            fontSize = if (size > 60.sp) 20.sp else 14.sp,
+        )
     }
-    if (banner) {
-        Surface(shape = RoundedCornerShape(18.dp), color = Panel) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(enabled = !permitted || !enabled, onClick = locationAction)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            speed?.toString() ?: "—",
-                            color = Accent,
-                            fontSize = 30.sp,
-                            lineHeight = 32.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "km/h",
-                            color = Muted,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(start = 5.dp, bottom = 4.dp),
-                        )
-                    }
-                    Text(
-                        status,
-                        color = if (!permitted || !enabled) Accent else Muted,
-                        fontSize = 10.sp,
-                        maxLines = 2,
-                    )
-                }
-                FordLogo(Modifier.weight(1.15f), small = true)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        now.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    Text(
-                        now.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
-                        color = Muted,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        return
-    }
+}
+
+/** Speed, logo and time in one strip above the player. */
+@Composable
+fun CarDashboard() {
+    val speed = rememberSpeed()
+    val now by rememberClock()
     Surface(shape = RoundedCornerShape(18.dp), color = Panel) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (english) "SPEED" else "SHPEJTËSIA",
-                        color = Muted,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.sp,
-                    )
-                    Text(
-                        speed?.toString() ?: "—",
-                        color = Accent,
-                        fontSize = 34.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text("km/h", color = Muted, fontSize = 11.sp)
-                }
-                FordLogo(Modifier.weight(1.15f))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        now.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    Text(
-                        now.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
-                        color = Muted,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                    Text(
-                        now.format(
-                            DateTimeFormatter.ofPattern(
-                                "EEEE",
-                                Locale.forLanguageTag(if (english) "en" else "sq"),
-                            )
-                        ),
-                        color = Muted,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-            if (!permitted || !enabled) {
-                TextButton(
-                    onClick = {
-                        if (!permitted) {
-                            if (permissionRequested) {
-                                context.openSettings(
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:${context.packageName}"),
-                                    )
-                                )
-                            } else
-                                permission.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    )
-                                )
-                        } else
-                            context.openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text(status, fontSize = 11.sp)
-                }
-            } else
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(enabled = speed.action != null) { speed.action?.invoke() }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                SpeedText(speed.value, 44.sp)
                 Text(
-                    status,
-                    color = Muted,
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    speed.status,
+                    color = if (speed.action != null) Accent else Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
+            }
+            FordLogo(Modifier.weight(1f).height(66.dp))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    now.format(hours),
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Text(now.format(days), color = Muted, fontSize = 13.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Car mode: speed readable at a glance. */
+@Composable
+fun SpeedPanel(modifier: Modifier) {
+    val speed = rememberSpeed()
+    val now by rememberClock()
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = Panel) {
+        BoxWithConstraints {
+            val roomy = maxHeight >= 330.dp
+            Column(
+                Modifier.fillMaxSize()
+                    .clickable(enabled = speed.action != null) { speed.action?.invoke() }
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                if (roomy) FordLogo(Modifier.fillMaxWidth().height(70.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SpeedText(speed.value, if (roomy) 112.sp else 76.sp)
+                    Text(
+                        speed.status,
+                        color = if (speed.action != null) Accent else Muted,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Text(now.format(hours), fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
 /** User-provided SVG logo, rendered with its original colors and transparent background. */
 @Composable
-private fun FordLogo(modifier: Modifier, small: Boolean = false) {
-    Box(modifier.height(if (small) 66.dp else 82.dp), contentAlignment = Alignment.Center) {
+private fun FordLogo(modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         Image(
             painter = painterResource(R.drawable.ford_logo),
             contentDescription = "Ford",

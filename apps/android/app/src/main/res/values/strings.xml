@@ -236,4 +236,9 @@
     <string name="extra_087">Vazhdo muzikën automatikisht</string>
     <string name="extra_088">Kur hapet aplikacioni, vazhdon kënga e fundit aty ku ka mbetur.</string>
     <string name="extra_089">Duke kërkuar…</string>
+    <string name="extra_090">GPS nuk është në dispozicion</string>
+    <string name="extra_091">Prek për të lejuar GPS-in</string>
+    <string name="extra_092">GPS është i fikur · prek</string>
+    <string name="extra_093">Duke kërkuar GPS · %1$d satelitë</string>
+    <string name="extra_094">Kërko…</string>
 </resources>

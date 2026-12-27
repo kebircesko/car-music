@@ -1,4 +1,4 @@
-MËNYRA E RE (0.10.0)
+MËNYRA E RE (0.11.0)
 
 A) Nga telefoni: Këngët → Shto muzikë → Nga telefoni (QR). Skano kodin, zgjidh këngët.
 B) Nga USB: Këngët → Shto muzikë → Nga USB. Këngët gjenden vetë.

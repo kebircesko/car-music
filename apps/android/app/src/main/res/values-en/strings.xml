@@ -236,4 +236,9 @@
     <string name="extra_087">Continue music automatically</string>
     <string name="extra_088">When the app opens, the last song continues where it stopped.</string>
     <string name="extra_089">Searching…</string>
+    <string name="extra_090">GPS unavailable</string>
+    <string name="extra_091">Tap to allow GPS</string>
+    <string name="extra_092">GPS is off · tap</string>
+    <string name="extra_093">Searching GPS · %1$d satellites</string>
+    <string name="extra_094">Search…</string>
 </resources>

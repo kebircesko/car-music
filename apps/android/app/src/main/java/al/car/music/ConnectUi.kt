@@ -40,46 +40,26 @@ import kotlinx.coroutines.withContext
 
 /** One place for every way of adding music, plus deleting several songs at once. */
 @Composable
-fun MusicActions(vm: MusicViewModel, songs: List<SongEntity>) {
+fun MusicActions(vm: MusicViewModel, songs: List<SongEntity>, wide: Boolean) {
     val progress by vm.importing.collectAsStateWithLifecycle()
     val phone by vm.phone.collectAsStateWithLifecycle()
     val usb by vm.usbFound.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    FilledTonalIconButton(
+        onClick = { deleting = true },
+        enabled = progress == null,
+        modifier = Modifier.size(56.dp),
     ) {
-        Button(
-            onClick = { adding = true },
-            enabled = progress == null,
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-        ) {
-            Icon(Icons.Default.Add, null)
-            Text(tr("Shto muzikë"), Modifier.padding(start = 8.dp), maxLines = 1)
-        }
-        FilledTonalButton(
-            onClick = { deleting = true },
-            enabled = progress == null,
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-        ) {
-            Icon(Icons.Default.DeleteOutline, null)
-            Text(tr("Fshi këngë"), Modifier.padding(start = 8.dp), maxLines = 1)
-        }
+        Icon(Icons.Default.DeleteOutline, tr("Fshi këngë"))
     }
-    progress?.let {
-        Column(Modifier.padding(bottom = 12.dp)) {
-            Text(
-                if (it.total == 0) tr("Duke kërkuar…")
-                else tr("Duke shtuar %1\$d / %2\$d…", it.done, it.total),
-                fontSize = 13.sp,
-                color = Muted,
-            )
-            LinearProgressIndicator(
-                progress = { if (it.total == 0) 0f else it.done.toFloat() / it.total },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    Button(
+        onClick = { adding = true },
+        enabled = progress == null,
+        modifier = Modifier.height(56.dp),
+    ) {
+        Icon(Icons.Default.Add, tr("Shto muzikë"))
+        if (wide) Text(tr("Shto muzikë"), Modifier.padding(start = 8.dp), maxLines = 1)
     }
     AddMusicDialog(vm, adding) { adding = false }
     phone?.let { PhoneDialog(it, vm::stopPhoneUpload) }
@@ -345,6 +325,25 @@ fun AutoPlaySetting(vm: MusicViewModel) {
                 )
             }
             Switch(enabled, { vm.autoPlay(it) })
+        }
+    }
+}
+
+@Composable
+fun ImportStatus(vm: MusicViewModel) {
+    val progress by vm.importing.collectAsStateWithLifecycle()
+    progress?.let {
+        Column(Modifier.padding(bottom = 8.dp)) {
+            Text(
+                if (it.total == 0) tr("Duke kërkuar…")
+                else tr("Duke shtuar %1\$d / %2\$d…", it.done, it.total),
+                fontSize = 13.sp,
+                color = Muted,
+            )
+            LinearProgressIndicator(
+                progress = { if (it.total == 0) 0f else it.done.toFloat() / it.total },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

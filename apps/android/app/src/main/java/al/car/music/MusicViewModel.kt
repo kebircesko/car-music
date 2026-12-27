@@ -154,11 +154,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         object : Player.Listener {
                             override fun onEvents(player: Player, events: Player.Events) {
                                 updatePlayer()
-                                if (
-                                    events.contains(Player.EVENT_TIMELINE_CHANGED) ||
-                                        events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
-                                )
-                                    updateQueue()
+                                if (events.contains(Player.EVENT_TIMELINE_CHANGED)) updateQueue()
                             }
 
                             override fun onPlayerError(

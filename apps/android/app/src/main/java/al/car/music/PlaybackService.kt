@@ -121,6 +121,7 @@ class PlaybackService : MediaSessionService() {
                         else null
                     )
                     recordListening()
+                    if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queueChanged = true
                     if (events.contains(Player.EVENT_TIMELINE_CHANGED) ||
                         events.contains(Player.EVENT_IS_PLAYING_CHANGED)) persist()
                 }
@@ -226,7 +227,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch { musicApp.db.music().recordPlay(id, System.currentTimeMillis()) }
     }
 
-    private var savedQueue = ""
+    private var queueChanged = true
     private var savedSong = ""
     private var savedPosition = -1L
 
@@ -235,12 +236,15 @@ class PlaybackService : MediaSessionService() {
         val settings = musicApp.settings
         val song = player.currentMediaItem?.mediaId ?: ""
         val position = player.currentPosition.coerceAtLeast(0)
-        val queue =
-            Gson().toJson((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId })
         // Write only what changed: each write rewrites the whole preferences file.
         if (song != savedSong) settings.lastSong = song.also { savedSong = it }
         if (position != savedPosition) settings.lastPosition = position.also { savedPosition = it }
-        if (queue != savedQueue) settings.queue = queue.also { savedQueue = it }
+        if (queueChanged) {
+            queueChanged = false
+            settings.queue =
+                Gson()
+                    .toJson((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId })
+        }
         if (settings.shuffle != player.shuffleModeEnabled) settings.shuffle = player.shuffleModeEnabled
         if (settings.repeatMode != player.repeatMode) settings.repeatMode = player.repeatMode
     }

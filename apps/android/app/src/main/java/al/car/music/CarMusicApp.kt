@@ -20,6 +20,8 @@ class CarMusicApp : Application() {
     lateinit var network: al.car.music.Network
         private set
 
+    val speed by lazy { SpeedSource(this) }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {

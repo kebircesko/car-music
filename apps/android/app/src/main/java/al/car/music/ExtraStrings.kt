@@ -95,4 +95,9 @@ internal val extraStringIds =
         "Vazhdo muzikën automatikisht" to R.string.extra_087,
         "Kur hapet aplikacioni, vazhdon kënga e fundit aty ku ka mbetur." to R.string.extra_088,
         "Duke kërkuar…" to R.string.extra_089,
+        "GPS nuk është në dispozicion" to R.string.extra_090,
+        "Prek për të lejuar GPS-in" to R.string.extra_091,
+        "GPS është i fikur · prek" to R.string.extra_092,
+        "Duke kërkuar GPS · %1\$d satelitë" to R.string.extra_093,
+        "Kërko…" to R.string.extra_094,
     )

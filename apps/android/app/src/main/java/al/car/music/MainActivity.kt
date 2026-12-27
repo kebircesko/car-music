@@ -42,6 +42,16 @@ class MainActivity : ComponentActivity() {
     private val notifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    override fun onStart() {
+        super.onStart()
+        musicApp.speed.start()
+    }
+
+    override fun onStop() {
+        musicApp.speed.stop()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
@@ -92,6 +102,7 @@ fun SongList(
     vm: MusicViewModel,
     onPlay: () -> Unit,
     selectedList: PlaylistEntity? = null,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val player by vm.nowPlaying.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
@@ -101,15 +112,30 @@ fun SongList(
             songs.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
         }
     Column {
-        OutlinedTextField(
-            query,
-            { query = it },
-            placeholder = { Text(tr("Kërko titull ose artist…")) },
-            shape = RoundedCornerShape(18.dp),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                query,
+                { query = it },
+                placeholder = { Text(tr("Kërko…"), maxLines = 1) },
+                shape = RoundedCornerShape(18.dp),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon =
+                    if (query.isEmpty()) null
+                    else {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Default.Close, tr("Mbyll"))
+                            }
+                        }
+                    },
+                modifier = Modifier.weight(1f),
+            )
+            actions()
+        }
         Text(
             tr(
                 "%1\$d këngë · %2\$d në pajisje",
@@ -118,7 +144,7 @@ fun SongList(
             ),
             color = Muted,
             fontSize = 12.sp,
-            modifier = Modifier.padding(vertical = 12.dp),
+            modifier = Modifier.padding(vertical = 6.dp),
         )
         if (visible.isEmpty())
             Text(tr("Nuk ka këngë për të shfaqur."), modifier = Modifier.padding(20.dp))
@@ -130,12 +156,12 @@ fun SongList(
                         .padding(vertical = 4.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (player.id == song.id) Accent.copy(alpha = .1f) else Panel)
-                        .heightIn(min = 84.dp)
+                        .heightIn(min = 72.dp)
                         .clickable {
                             vm.play(visible, song.id)
                             onPlay()
                         }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(

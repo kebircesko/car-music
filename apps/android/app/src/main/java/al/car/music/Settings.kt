@@ -12,6 +12,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    // Large and rarely changed; the position in "settings" is written every few seconds.
+    private val queuePrefs = context.getSharedPreferences("queue", Context.MODE_PRIVATE)
     private val secure = context.getSharedPreferences("credentials", Context.MODE_PRIVATE)
     var carMode: Boolean
         get() = prefs.getBoolean("carMode", false)
@@ -134,9 +136,10 @@ class Settings(context: Context) {
         }
 
     var queue: String
-        get() = prefs.getString("queue", "[]")!!
+        get() = queuePrefs.getString("queue", null) ?: prefs.getString("queue", "[]")!!
         set(value) {
-            prefs.edit().putString("queue", value).apply()
+            queuePrefs.edit().putString("queue", value).apply()
+            if (prefs.contains("queue")) prefs.edit().remove("queue").apply()
         }
 
     var shuffle: Boolean

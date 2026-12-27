@@ -110,7 +110,7 @@ private fun section(screen: String) = if (screen == "Radha") "Tani luhet" else s
 @Composable
 fun MusicApp(vm: MusicViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf("Tani luhet") }
-    var songFilter by rememberSaveable { mutableStateOf("Të gjitha") }
+    var onlyFavorites by rememberSaveable { mutableStateOf(false) }
     var settingsTab by rememberSaveable { mutableStateOf("Sinkronizimi") }
     val songs by vm.songs.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
@@ -173,17 +173,26 @@ fun MusicApp(vm: MusicViewModel = viewModel()) {
                             "Tani luhet" -> NowPlaying(vm)
                             "Radha" -> QueueScreen(vm)
                             "Këngët" -> {
-                                MusicActions(vm, songs)
-                                Choices(
-                                    listOf("Të gjitha", "Të preferuarat"),
-                                    songFilter,
-                                ) { songFilter = it }
+                                ImportStatus(vm)
                                 SongList(
-                                    if (songFilter == "Të preferuarat") songs.filter { it.favorite }
-                                    else songs,
+                                    if (onlyFavorites) songs.filter { it.favorite } else songs,
                                     playlists,
                                     vm,
                                     onPlay = { screen = "Tani luhet" },
+                                    actions = {
+                                        FilledTonalIconToggleButton(
+                                            onlyFavorites,
+                                            { onlyFavorites = it },
+                                            Modifier.size(56.dp),
+                                        ) {
+                                            Icon(
+                                                if (onlyFavorites) Icons.Default.Favorite
+                                                else Icons.Default.FavoriteBorder,
+                                                tr("Të preferuarat"),
+                                            )
+                                        }
+                                        MusicActions(vm, songs, wide)
+                                    },
                                 )
                             }
                             "Listat" ->
@@ -517,7 +526,7 @@ fun NowPlaying(vm: MusicViewModel, showDashboard: Boolean = true) {
     val player by vm.player.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         if (showDashboard) {
-            CarDashboard(banner = true)
+            CarDashboard()
             Spacer(Modifier.height(8.dp))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
