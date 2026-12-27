@@ -369,7 +369,9 @@ private fun MiniPlayer(vm: MusicViewModel, open: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        artistName(player.artist).ifEmpty { tr("Muzika jote, gjithmonë me ty") },
+                        artistName(player.artist).ifEmpty {
+                            if (player.id.isEmpty()) tr("Muzika jote, gjithmonë me ty") else ""
+                        },
                         fontSize = 12.sp,
                         color = Muted,
                         maxLines = 1,
@@ -580,7 +582,9 @@ private fun PlayerDetails(player: PlayerState, vm: MusicViewModel, modifier: Mod
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            artistName(labels.artist).ifEmpty { tr("Hape bibliotekën për të filluar") },
+            artistName(labels.artist).ifEmpty {
+                if (player.id.isEmpty()) tr("Hape bibliotekën për të filluar") else ""
+            },
             Modifier.padding(top = 5.dp, bottom = 8.dp),
             color = Muted,
             fontSize = 19.sp,

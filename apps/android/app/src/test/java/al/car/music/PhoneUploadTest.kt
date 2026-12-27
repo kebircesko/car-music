@@ -39,7 +39,7 @@ class PhoneUploadTest {
                 assertEquals(404, open(server, "/wrong/upload").responseCode)
                 val page = open(server, "/${server.token}")
                 assertEquals(200, page.responseCode)
-                assertTrue("Zgjidh këngët" in page.inputStream.reader().readText())
+                assertTrue("Zgjidh skedarët" in page.inputStream.reader().readText())
                 val body = ByteArray(3_000_000) { (it % 251).toByte() }
                 assertEquals(200 to "added", post(server, "K%C3%ABnga%20ime.mp3", body))
                 assertEquals("Kënga ime.mp3", songs.single().first)
@@ -79,9 +79,9 @@ class PhoneUploadTest {
     fun findsAudioInUsbFolders() {
         val root = kotlin.io.path.createTempDirectory("usb").toFile()
         try {
-            for (path in listOf("a.mp3", "Pop/b.MP3", "Pop/cover.jpg", ".Trash/c.mp3", "Android/d.mp3"))
+            for (path in listOf("a.mp3", "Pop/b.MP3", "Pop/cover.jpg", "Pop/v.mp4", ".Trash/c.mp3", "Android/d.mp3"))
                 File(root, path).apply { parentFile!!.mkdirs() }.writeText("x")
-            assertEquals(listOf("a.mp3", "b.MP3"), UsbMusic.audioIn(root).map { it.name }.sorted())
+            assertEquals(listOf("a.mp3", "b.MP3", "v.mp4"), UsbMusic.mediaIn(root).map { it.name }.sorted())
         } finally {
             root.deleteRecursively()
         }

@@ -64,19 +64,38 @@ fun MusicActions(vm: MusicViewModel, songs: List<SongEntity>, wide: Boolean) {
     AddMusicDialog(vm, adding) { adding = false }
     phone?.let { PhoneDialog(it, vm::stopPhoneUpload) }
     usb?.let { found ->
+        // Films on the stick are never taken without asking, unless there is nothing else.
+        var videos by remember(found) { mutableStateOf(found.songs.isEmpty()) }
         AlertDialog(
             onDismissRequest = { vm.confirmUsb(false) },
             title = { Text(tr("Nga USB")) },
             text = {
-                Text(
-                    tr(
-                        "U gjetën %1\$d këngë në USB. Kopjoji në autoradio? Të dyfishtat kapërcehen.",
-                        found.size,
+                Column {
+                    Text(
+                        tr(
+                            "U gjetën %1\$d këngë në USB. Kopjoji në autoradio? Të dyfishtat kapërcehen.",
+                            found.songs.size,
+                        )
                     )
-                )
+                    if (found.videos.isNotEmpty())
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable { videos = !videos },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(videos, { videos = it })
+                            Text(tr("Merr zërin edhe nga %1\$d video", found.videos.size))
+                        }
+                }
             },
             confirmButton = {
-                Button(onClick = { vm.confirmUsb(true) }) { Text(tr("Kopjo")) }
+                Button(
+                    onClick = { vm.confirmUsb(true, videos) },
+                    enabled = found.songs.isNotEmpty() || videos,
+                ) {
+                    Text(tr("Kopjo"))
+                }
             },
             dismissButton = {
                 TextButton(onClick = { vm.confirmUsb(false) }) { Text(tr("Anulo")) }
@@ -103,7 +122,7 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
             if (it != null) vm.importFolder(it)
         }
     val storagePermission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             vm.scanUsb()
         }
     if (!open) return
@@ -118,7 +137,7 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
                 AddOption(
                     Icons.Default.QrCode2,
                     tr("Nga telefoni (QR)"),
-                    tr("Skano kodin dhe dërgo këngët pa kabllo"),
+                    tr("Dërgo këngë ose video pa kabllo"),
                 ) {
                     close()
                     vm.startPhoneUpload()
@@ -130,18 +149,26 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
                 ) {
                     close()
                     storagePermission.launch(
-                        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-                        else Manifest.permission.READ_EXTERNAL_STORAGE
+                        if (Build.VERSION.SDK_INT >= 33)
+                            arrayOf(
+                                Manifest.permission.READ_MEDIA_AUDIO,
+                                Manifest.permission.READ_MEDIA_VIDEO,
+                            )
+                        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
                     )
                 }
-                AddOption(Icons.Default.AudioFile, tr("Zgjidh skedarë"), null) {
+                AddOption(
+                    Icons.Default.AudioFile,
+                    tr("Zgjidh skedarë"),
+                    tr("Këngë ose video; nga videoja merret vetëm zëri"),
+                ) {
                     close()
                     // Some head units ship without Android's standard file picker.
                     try {
-                        filePicker.launch(arrayOf("audio/*"))
+                        filePicker.launch(arrayOf("audio/*", "video/*"))
                     } catch (_: ActivityNotFoundException) {
                         try {
-                            simplePicker.launch("audio/*")
+                            simplePicker.launch("*/*")
                         } catch (_: ActivityNotFoundException) {
                             vm.pickerMissing()
                         }

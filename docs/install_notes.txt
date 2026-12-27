@@ -1,7 +1,8 @@
-MËNYRA E RE (0.11.0)
+MËNYRA E RE (0.12.0)
 
 A) Nga telefoni: Këngët → Shto muzikë → Nga telefoni (QR). Skano kodin, zgjidh këngët.
 B) Nga USB: Këngët → Shto muzikë → Nga USB. Këngët gjenden vetë.
+   Video (mp4, mkv, webm...): zgjidhe si këngë; aplikacioni e merr vetëm zërin.
 C) Me laptop: kliko ikonën "Car Music" në desktop → Pajisjet → "Lidh autoradion" →
    në autoradio Cilësimet → Cilësimet → shkruaj kodin 6-shifror (vetëm herën e parë).
 

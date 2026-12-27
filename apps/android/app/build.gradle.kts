@@ -12,8 +12,8 @@ android {
         applicationId = "al.car.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.11.0"
+        versionCode = 16
+        versionName = "0.12.0"
     }
     bundle { language { enableSplit = false } }
     buildFeatures {
@@ -26,6 +26,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     signingConfigs {
+        // Always the same key: with another one the APK cannot be installed over older versions.
+        getByName("debug") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+        }
         if (System.getenv("CAR_MUSIC_KEYSTORE") != null)
             create("release") {
                 storeFile = file(System.getenv("CAR_MUSIC_KEYSTORE"))

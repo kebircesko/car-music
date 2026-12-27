@@ -30,6 +30,12 @@ object LocalImport {
     private val commit = kotlinx.coroutines.sync.Mutex()
     private val extensions = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
 
+    private val videos = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp")
+
+    fun isVideo(name: String, mime: String?) =
+        mime?.startsWith("video/") == true ||
+            name.substringAfterLast('.', "").lowercase() in videos
+
     fun isAudio(name: String, mime: String?) =
         mime?.startsWith("audio/") == true || name.substringAfterLast('.', "").lowercase() in extensions
 
@@ -58,7 +64,9 @@ object LocalImport {
                         val mime = rows.getString(2)
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                             if (depth < 8) folders.add(id to depth + 1)
-                        } else if (!name.startsWith(".") && isAudio(name, mime))
+                        } else if (!name.startsWith(".") &&
+                                (isAudio(name, mime) || isVideo(name, mime))
+                        )
                             found += DocumentsContract.buildDocumentUriUsingTree(tree, id)
                     }
                 }
@@ -131,29 +139,39 @@ object LocalImport {
 
     private suspend fun store(app: CarMusicApp, name: String, temp: File, sha: String): Boolean {
         val dao = app.db.music()
-        val known = dao.songs().firstOrNull { it.sha256 == sha }
-        if (known?.localPath?.let { File(it).isFile } == true) return false
-        val size = temp.length()
-        val id = known?.id ?: "local-${UUID.randomUUID()}"
         val music = File(app.filesDir, "music").apply { mkdirs() }
+        val final = File(music, "$sha.mp3")
+        // Sound taken from a video has its own hash, but its file is named after the video.
+        val known = dao.songs().firstOrNull { it.sha256 == sha || it.localPath == final.path }
+        if (known?.localPath?.let { File(it).isFile } == true) return false
+        val id = known?.id ?: "local-${UUID.randomUUID()}"
+        val sound = File(temp.path + "-sound")
         val metadata = MediaMetadataRetriever()
         try {
             metadata.setDataSource(temp.path)
             fun tag(key: Int) = metadata.extractMetadata(key)?.trim()?.take(300).orEmpty()
-            val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0
+            val video = tag(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+            if (video) VideoAudio.extract(temp, sound)
+            else if (tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != "yes")
+                throw IOException("Not playable audio")
+            val ready = if (video) sound else temp
+            val duration = if (video) duration(sound) else duration(metadata)
             if (duration <= 0) throw IOException("Not playable audio")
             val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE)
-            val picture = metadata.embeddedPicture?.takeIf { it.size <= 2 * 1024 * 1024 }
-            val final = File(music, "$sha.mp3")
+            val picture =
+                (metadata.embeddedPicture ?: if (video) VideoAudio.cover(metadata, duration) else null)
+                    ?.takeIf { it.size <= 2 * 1024 * 1024 }
+            val size = ready.length()
+            val hash = if (video) FileIntegrity.sha256(sound) else sha
             Files.move(
-                temp.toPath(),
+                ready.toPath(),
                 final.toPath(),
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING,
             )
             if (known != null) {
                 dao.excludeOffline(id, false)
-                dao.ready(id, final.path, sha, known.artworkPath)
+                dao.ready(id, final.path, hash, known.artworkPath)
                 return true
             }
             val art =
@@ -166,11 +184,11 @@ object LocalImport {
                     album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
                     duration = duration / 1000.0,
                     size = size,
-                    sha256 = sha,
+                    sha256 = hash,
                     version = 1,
                     updatedAt = Instant.now().toString(),
                     localPath = final.path,
-                    localSha256 = sha,
+                    localSha256 = hash,
                     artworkPath = art,
                     downloadedBytes = size,
                     state = "ready",
@@ -179,8 +197,22 @@ object LocalImport {
             )
         } finally {
             metadata.release()
+            sound.delete()
         }
         return true
+    }
+
+    private fun duration(metadata: MediaMetadataRetriever): Long =
+        metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+
+    private fun duration(file: File): Long {
+        val metadata = MediaMetadataRetriever()
+        return try {
+            metadata.setDataSource(file.path)
+            duration(metadata)
+        } finally {
+            metadata.release()
+        }
     }
 
     private fun displayName(context: Context, uri: Uri): String =

@@ -521,7 +521,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importFolder(tree: Uri) = import { LocalImport.filesIn(app, tree) }
 
-    private val _usbFound = MutableStateFlow<List<File>?>(null)
+    private val _usbFound = MutableStateFlow<UsbMusic.Found?>(null)
     /** Songs found on USB, waiting for confirmation. */
     val usbFound = _usbFound.asStateFlow()
 
@@ -531,18 +531,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val found =
                 withContext(Dispatchers.IO) {
-                    runCatching { UsbMusic.find(app) }.getOrDefault(emptyList())
+                    runCatching { UsbMusic.find(app) }
+                        .getOrDefault(UsbMusic.Found(emptyList(), emptyList()))
                 }
             _importing.value = null
-            if (found.isEmpty())
+            if (found.songs.isEmpty() && found.videos.isEmpty())
                 _message.value = text("Nuk u gjet muzikë në USB. Kontrollo USB-në ose provo “Zgjidh skedarë”.")
             else _usbFound.value = found
         }
     }
 
-    fun confirmUsb(add: Boolean) {
-        val files = _usbFound.value.orEmpty()
+    fun confirmUsb(add: Boolean, withVideos: Boolean = false) {
+        val found = _usbFound.value ?: return
         _usbFound.value = null
+        val files = if (withVideos) found.songs + found.videos else found.songs
         if (add) importFiles(files.map { Uri.fromFile(it) })
     }
 

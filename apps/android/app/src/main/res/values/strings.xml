@@ -241,4 +241,7 @@
     <string name="extra_092">GPS është i fikur · prek</string>
     <string name="extra_093">Duke kërkuar GPS · %1$d satelitë</string>
     <string name="extra_094">Kërko…</string>
+    <string name="extra_095">Merr zërin edhe nga %1$d video</string>
+    <string name="extra_096">Këngë ose video; nga videoja merret vetëm zëri</string>
+    <string name="extra_097">Dërgo këngë ose video pa kabllo</string>
 </resources>

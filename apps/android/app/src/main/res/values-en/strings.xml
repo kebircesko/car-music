@@ -241,4 +241,7 @@
     <string name="extra_092">GPS is off · tap</string>
     <string name="extra_093">Searching GPS · %1$d satellites</string>
     <string name="extra_094">Search…</string>
+    <string name="extra_095">Also take the sound from %1$d videos</string>
+    <string name="extra_096">Songs or videos; only the sound of a video is kept</string>
+    <string name="extra_097">Send songs or videos wirelessly</string>
 </resources>

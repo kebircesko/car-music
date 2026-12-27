@@ -175,20 +175,20 @@ class PhoneUpload(
     }
 
     companion object {
-        private const val MAX_BYTES = 500L * 1024 * 1024
+        private const val MAX_BYTES = 2000L * 1024 * 1024
         private const val ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
         private val PAGE =
             """
 <!doctype html><html lang="sq"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Car Music</title>
 <style>body{background:#090d14;color:#f3f5f8;font:18px system-ui;max-width:600px;margin:0 auto;padding:24px}label{display:block;background:#b9f56b;color:#090d14;text-align:center;font-weight:700;font-size:22px;padding:26px;border-radius:18px;margin:24px 0}label.off{opacity:.4}input{display:none}progress{width:100%;height:14px}li{padding:8px 0;border-bottom:1px solid #263141;list-style:none;overflow-wrap:anywhere}ul{padding:0}p{color:#929eaf}</style>
-<h1>♫ Car Music</h1><p>Zgjidh këngët nga telefoni. Mbaje këtë faqe hapur derisa të përfundojë.</p>
-<label id="l">Zgjidh këngët<input id="f" type="file" multiple accept=".mp3,.m4a,.aac,.flac,.ogg,.opus,.wav,audio/*"></label>
+<h1>♫ Car Music</h1><p>Zgjidh këngë ose video nga telefoni; nga videoja merret vetëm zëri. Mbaje këtë faqe hapur derisa të përfundojë.</p>
+<label id="l">Zgjidh skedarët<input id="f" type="file" multiple accept=".mp3,.m4a,.aac,.flac,.ogg,.opus,.wav,.mp4,.mkv,.webm,audio/*,video/*"></label>
 <progress id="p" max="1" value="0" hidden></progress><p id="s"></p><ul id="r"></ul>
 <script>
 const f=document.getElementById('f'),l=document.getElementById('l'),p=document.getElementById('p'),s=document.getElementById('s'),r=document.getElementById('r');
 const T={added:'✓ u shtua',existing:'• ekzistonte',failed:'✗ nuk u pranua',lost:'✗ lidhja u ndërpre'};
-const send=x=>new Promise(d=>{const q=new XMLHttpRequest();q.open('POST',location.pathname+'/upload?name='+encodeURIComponent(x.name));q.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total};q.onload=()=>d(T[q.responseText]?q.responseText:'failed');q.onerror=()=>d('lost');q.send(x)});
+const send=x=>new Promise(d=>{const q=new XMLHttpRequest();q.open('POST',location.pathname+'/upload?name='+encodeURIComponent(x.name));q.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total};q.upload.onload=()=>{s.textContent+=' · po ruhet…'};q.onload=()=>d(T[q.responseText]?q.responseText:'failed');q.onerror=()=>d('lost');q.send(x)});
 f.onchange=async()=>{const a=[...f.files];if(!a.length)return;f.disabled=true;l.className='off';p.hidden=false;let ok=0;for(let i=0;i<a.length;i++){p.value=0;s.textContent=(i+1)+' / '+a.length+' · '+a[i].name;const k=await send(a[i]);if(k==='added')ok++;const e=document.createElement('li');e.textContent=T[k]+' · '+a[i].name;r.prepend(e)}s.textContent='Përfundoi: '+ok+' këngë të reja.';p.hidden=true;f.disabled=false;l.className='';f.value=''};
 </script></html>
 """

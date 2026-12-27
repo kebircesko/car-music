@@ -100,4 +100,7 @@ internal val extraStringIds =
         "GPS është i fikur · prek" to R.string.extra_092,
         "Duke kërkuar GPS · %1\$d satelitë" to R.string.extra_093,
         "Kërko…" to R.string.extra_094,
+        "Merr zërin edhe nga %1\$d video" to R.string.extra_095,
+        "Këngë ose video; nga videoja merret vetëm zëri" to R.string.extra_096,
+        "Dërgo këngë ose video pa kabllo" to R.string.extra_097,
     )
