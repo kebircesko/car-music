@@ -627,6 +627,41 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Waits for "send to car" from the laptop panel while the app is open.
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            var before: String? = null // Last completed sync when the push began.
+            while (isActive) {
+                val wait =
+                    try {
+                        if (app.settings.baseUrl.isBlank() || app.settings.refreshToken.isBlank())
+                            5_000L
+                        else {
+                            val last = app.settings.lastSyncAt
+                            if (before != null) {
+                                app.reportDevice() // Live progress in the panel.
+                                if (last != before) before = null
+                            }
+                            val response =
+                                app.network.api().pushPoll(PushPoll(app.settings.deviceId, last))
+                            if (response.body()?.start == true) {
+                                before = last
+                                SyncScheduler.pushed(app)
+                                _paused.value = false
+                            }
+                            // An older server does not know this request.
+                            if (response.isSuccessful) 4_000L else 60_000L
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        10_000L // Laptop off or another network: try again quietly.
+                    }
+                delay(wait)
+            }
+        }
+    }
+
     private val _autoPlay = MutableStateFlow(app.settings.autoPlay)
     val autoPlay = _autoPlay.asStateFlow()
 

@@ -10,6 +10,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
+data class PushPoll(val deviceId: String, val lastSyncAt: String)
+
+data class PushAnswer(val start: Boolean)
+
 interface MusicApi {
     @POST("api/devices/report")
     suspend fun report(@Body report: DeviceReport): retrofit2.Response<Unit>
@@ -26,6 +30,9 @@ interface MusicApi {
 
     @POST("api/phone/done")
     suspend fun done(@Body result: SongDone): retrofit2.Response<Unit>
+
+    @POST("api/push/poll")
+    suspend fun pushPoll(@Body poll: PushPoll): retrofit2.Response<PushAnswer>
 
     @GET("api/sync/manifest")
     suspend fun manifest(@Header("If-None-Match") etag: String?): retrofit2.Response<Manifest>

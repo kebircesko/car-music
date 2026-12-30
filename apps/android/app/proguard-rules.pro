@@ -1,5 +1,7 @@
 -keep class al.car.music.PhoneSong { *; }
 -keep class al.car.music.SongDone { *; }
+-keep class al.car.music.PushPoll { *; }
+-keep class al.car.music.PushAnswer { *; }
 -keep class al.car.music.WantedSongs { *; }
 -keep class al.car.music.SongOffer { *; }
 -keep class al.car.music.SharedSong { *; }

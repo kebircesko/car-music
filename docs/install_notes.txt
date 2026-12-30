@@ -1,4 +1,4 @@
-MËNYRA E RE (0.15.0)
+MËNYRA E RE (0.16.0)
 
 A) Nga telefoni: Këngët → Shto muzikë → Nga telefoni (QR). Skano kodin, zgjidh këngët.
 B) Nga USB: Këngët → Shto muzikë → Nga USB. Këngët gjenden vetë.
@@ -13,6 +13,9 @@ E) Nga linku: Këngët → Shto muzikë → Nga linku. Vetëm linqe direkte MP3/
 
 F) Nga Car Music në telefon te kerri: në telefon Shto muzikë → Jepi kerrit (del kodi), në kerr
    Shto muzikë → Merr nga Car Music në telefon → shkruaj kodin. Të dyja në të njëjtin hotspot.
+
+G) Dërgo në kerr: në panel, te Biblioteka ose Pajisjet, shtyp "Dërgo" te autoradioja. Car Music duhet
+   të jetë i hapur në kerr dhe i lidhur një herë me kod (si te C).
 
 Instalimi i APK-së: npm run share:apk, pastaj hap në autoradio adresën me portën 8080.
 Instaloje mbi versionin e vjetër; mos e çinstalo, se fshihen këngët.

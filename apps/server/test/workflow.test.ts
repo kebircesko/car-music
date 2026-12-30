@@ -340,3 +340,41 @@ test("phone offers songs and sends only what the panel requests", async () => {
   );
   assert.deepEqual(await wanted(), []);
 });
+test("panel push reaches the device once and finishes with its next sync", async () => {
+  const deviceId = "0f0f0f0f-0000-4000-8000-000000000002";
+  const post = (path: string, body: object) =>
+    request(app.app).post(path).set(auth()).send(body);
+  const target = async () =>
+    (await request(app.app).get("/api/push").set(auth()).expect(200)).body.find(
+      (d: { id: string }) => d.id === deviceId,
+    );
+  const poll = async (lastSyncAt: string) =>
+    (await post("/api/push/poll", { deviceId, lastSyncAt }).expect(200)).body
+      .start;
+  await request(app.app).post("/api/push").send({ deviceId }).expect(401);
+  await post("/api/push", { deviceId }).expect(404);
+  await post("/api/devices/report", {
+    id: deviceId,
+    name: "Kerri",
+    appVersion: "0.16.0",
+    androidVersion: 30,
+    downloadedSongs: 0,
+    totalSongs: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    lastSyncAt: null,
+  }).expect(204);
+  assert.equal((await target()).online, false);
+  assert.equal(await poll(""), false);
+  assert.equal((await target()).online, true);
+  await post("/api/push", { deviceId }).expect(204);
+  assert.equal((await target()).state, "waiting");
+  assert.equal(await poll(""), true);
+  assert.equal(await poll(""), false);
+  assert.equal((await target()).state, "sending");
+  assert.equal(await poll("2020-01-01T00:00:00Z"), false);
+  assert.equal((await target()).state, "done");
+  await post("/api/push", { deviceId }).expect(204);
+  await post("/api/push", { deviceId, cancel: true }).expect(204);
+  assert.equal(await poll("2020-01-01T00:00:00Z"), false);
+});

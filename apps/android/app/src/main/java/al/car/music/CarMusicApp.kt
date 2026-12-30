@@ -125,6 +125,22 @@ object SyncScheduler {
             .enqueueUniqueWork("manual-music-sync", ExistingWorkPolicy.KEEP, work)
     }
 
+    /**
+     * "Send to car" pressed in the panel. The server has just answered, so no network condition:
+     * a hotspot counts as metered and would otherwise block the download.
+     */
+    fun pushed(context: Context) {
+        context.musicApp.settings.paused = false
+        schedule(context)
+        val work =
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .addTag(TAG)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork("pushed-music-sync", ExistingWorkPolicy.REPLACE, work)
+    }
+
     fun pause(context: Context) {
         context.musicApp.settings.paused = true
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG)

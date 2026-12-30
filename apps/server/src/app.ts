@@ -12,6 +12,7 @@ import { z } from "zod";
 import { installFeatures } from "./features.js";
 import { backupRoutes } from "./backups.js";
 import { phoneRoutes } from "./phone.js";
+import { pushRoutes } from "./push.js";
 import { loudnessQueue } from "./loudness.js";
 import { randomInt, randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile, readdir, stat, rm } from "node:fs/promises";
@@ -123,9 +124,7 @@ export async function createApp(config: Config) {
     standardHeaders: "draft-8",
     legacyHeaders: false,
   });
-  app.get("/health", (_req, res) => 
-    res.json({ ok: true, app: "car-music" }),
-  );
+  app.get("/health", (_req, res) => res.json({ ok: true, app: "car-music" }));
   app.post("/api/auth/login", authLimit, (req, res) => {
     const body = parse(
       z.object({
@@ -201,6 +200,7 @@ export async function createApp(config: Config) {
   backups.install(app);
   installFeatures(app, db, storage, tempDir);
   phoneRoutes(app, db, storage);
+  pushRoutes(app, db);
   const publicSong = (s: SongRow) => ({
     id: s.id,
     title: s.title,
