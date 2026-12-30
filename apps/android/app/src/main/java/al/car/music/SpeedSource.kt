@@ -127,8 +127,10 @@ class SpeedSource(private val context: Context) {
 
     private var running = false
     private var listener: LocationListener? = null
+    private var backup: LocationListener? = null
     private var connectedAt = 0L
     private var lastFixAt = 0L
+    private var lastGpsAt = 0L
     private var satellites = 0
     private var ticks = 0
 
@@ -149,6 +151,7 @@ class SpeedSource(private val context: Context) {
         }
 
     fun start() {
+        handler.removeCallbacks(pause)
         handler.post {
             if (running) return@post
             running = true
@@ -157,12 +160,16 @@ class SpeedSource(private val context: Context) {
         }
     }
 
+    /** Waits a little: the reversing camera or a call must not cost a new satellite search. */
     fun stop() {
-        handler.post {
-            running = false
-            handler.removeCallbacks(tick)
-            disconnect()
-        }
+        handler.removeCallbacks(pause)
+        handler.postDelayed(pause, KEEP_MS)
+    }
+
+    private val pause = Runnable {
+        running = false
+        handler.removeCallbacks(tick)
+        disconnect()
     }
 
     private fun update() {
@@ -179,7 +186,9 @@ class SpeedSource(private val context: Context) {
                 provider != null && runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
             else _state.value.enabled
         if (permitted && provider != null) {
-            val silent = now - maxOf(lastFixAt, connectedAt) > RECONNECT_MS
+            // A connection that worked and went quiet is renewed sooner than a first search.
+            val limit = if (lastFixAt > connectedAt) RECONNECT_WORKED_MS else RECONNECT_MS
+            val silent = now - maxOf(lastFixAt, connectedAt) > limit
             if (listener == null || silent) connect(provider, now)
         } else if (listener != null) disconnect()
         _state.value =
@@ -188,23 +197,13 @@ class SpeedSource(private val context: Context) {
 
     private fun provider(): String? {
         val all = manager?.allProviders.orEmpty()
-        return listOf(LocationManager.GPS_PROVIDER, "fused").firstOrNull { it in all }
+        return listOf(LocationManager.GPS_PROVIDER, FUSED).firstOrNull { it in all }
     }
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun connect(provider: String, now: Long) {
         connectedAt = now
-        val fresh =
-            object : LocationListener {
-                override fun onLocationChanged(location: Location) = receive(location)
-
-                override fun onProviderEnabled(provider: String) {}
-
-                override fun onProviderDisabled(provider: String) {}
-
-                @Deprecated("Required on older Android versions")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-            }
+        val fresh = listener(direct = true)
         val old = listener
         // Connect the new one first, so the GPS chip is not switched off in between.
         val connected =
@@ -212,21 +211,58 @@ class SpeedSource(private val context: Context) {
                 .isSuccess
         if (old != null) runCatching { manager.removeUpdates(old) }
         listener = fresh.takeIf { connected }
+        connectBackup(provider)
         runCatching { manager.unregisterGnssStatusCallback(gnss) }
         satellites = 0
         runCatching { manager.registerGnssStatusCallback(gnss, handler) }
     }
 
+    private fun listener(direct: Boolean) =
+        object : LocationListener {
+            override fun onLocationChanged(location: Location) = receive(location, direct)
+
+            override fun onProviderEnabled(provider: String) {}
+
+            override fun onProviderDisabled(provider: String) {}
+
+            @Deprecated("Required on older Android versions")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+
+    /** Some units keep "fused" alive while plain GPS goes quiet. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun connectBackup(main: String) {
+        backup?.let { old -> runCatching { manager.removeUpdates(old) } }
+        backup = null
+        if (main == FUSED || FUSED !in manager.allProviders) return
+        val fresh = listener(direct = false)
+        if (
+            runCatching { manager.requestLocationUpdates(FUSED, 1_000L, 0f, fresh, handler.looper) }
+                .isSuccess
+        )
+            backup = fresh
+    }
+
     private fun disconnect() {
+        backup?.let { old -> runCatching { manager.removeUpdates(old) } }
+        backup = null
         listener?.let { old -> runCatching { manager.removeUpdates(old) } }
         listener = null
         runCatching { manager.unregisterGnssStatusCallback(gnss) }
         satellites = 0
     }
 
-    private fun receive(location: Location) {
+    private fun receive(location: Location, direct: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        lastFixAt = now
+        if (direct) lastGpsAt = now
+        // The backup speaks only while GPS is quiet, and only with a measured speed: positions
+        // from Wi-Fi or cell towers jump around and would invent movement.
+        else if (
+            now - lastGpsAt < 4_000 || !location.hasSpeed() || !location.hasAccuracy() ||
+                location.accuracy > 50
+        )
+            return
+        if (direct) lastFixAt = now
         calculator.add(
             SpeedCalculator.Fix(
                 location.latitude,
@@ -241,6 +277,9 @@ class SpeedSource(private val context: Context) {
     }
 
     private companion object {
+        const val FUSED = "fused"
         const val RECONNECT_MS = 45_000L
+        const val RECONNECT_WORKED_MS = 15_000L
+        const val KEEP_MS = 120_000L
     }
 }

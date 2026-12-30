@@ -156,7 +156,8 @@ class Settings(context: Context) {
         }
 
     var repeatMode: Int
-        get() = prefs.getInt("repeat", 0)
+        // In the car the queue never just ends: "off" from older versions becomes "all" (2).
+        get() = prefs.getInt("repeat", 2).let { if (it == 1) 1 else 2 }
         set(value) {
             prefs.edit().putInt("repeat", value).apply()
         }

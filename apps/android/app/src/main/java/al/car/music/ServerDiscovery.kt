@@ -36,7 +36,18 @@ object ServerDiscovery {
             .filter { it is Inet4Address && it.isSiteLocalAddress }
             .mapNotNull { it.hostAddress }
 
-    suspend fun find(savedUrl: String): List<String> = coroutineScope {
+    suspend fun find(savedUrl: String): List<String> =
+        scan(
+            listOf(savedUrl).filter { it.startsWith("http") } +
+                candidates(ownAddresses()).map { "http://$it:$PORT/" },
+            "\"app\":\"car-music\"",
+        )
+
+    /** Phones that have "give to the car" open right now. */
+    suspend fun phones(): List<String> =
+        scan(candidates(ownAddresses()).map { "http://$it:${PhoneGive.PORT}/" }, PhoneGive.HELLO)
+
+    private suspend fun scan(urls: List<String>, marker: String): List<String> = coroutineScope {
         val client =
             OkHttpClient.Builder()
                 .connectTimeout(700, TimeUnit.MILLISECONDS)
@@ -44,13 +55,10 @@ object ServerDiscovery {
                 .retryOnConnectionFailure(false)
                 .build()
         val permits = Semaphore(48)
-        val urls =
-            listOf(savedUrl).filter { it.startsWith("http") } +
-                candidates(ownAddresses()).map { "http://$it:$PORT/" }
         try {
             urls
                 .distinct()
-                .map { url -> async(Dispatchers.IO) { permits.withPermit { url.takeIf { isServer(client, it) } } } }
+                .map { url -> async(Dispatchers.IO) { permits.withPermit { url.takeIf { isServer(client, it, marker) } } } }
                 .awaitAll()
                 .filterNotNull()
         } finally {
@@ -58,10 +66,10 @@ object ServerDiscovery {
         }
     }
 
-    private fun isServer(client: OkHttpClient, url: String) =
+    private fun isServer(client: OkHttpClient, url: String, marker: String) =
         runCatching {
                 client.newCall(Request.Builder().url(url + "health").build()).execute().use {
-                    it.isSuccessful && it.peekBody(1024).string().contains("\"app\":\"car-music\"")
+                    it.isSuccessful && it.peekBody(1024).string().contains(marker)
                 }
             }
             .getOrDefault(false)

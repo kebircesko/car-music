@@ -257,4 +257,16 @@
     <string name="extra_108">Shkarko</string>
     <string name="extra_109">Punon me linqe direkte, Google Drive dhe Dropbox. Përdor vetëm muzikë që ke leje ta shkarkosh.</string>
     <string name="extra_110">Duke shkarkuar %1$d / %2$d · %3$d%%</string>
+    <string name="extra_111">Merr nga Car Music në telefon</string>
+    <string name="extra_112">Këtë shtype në kerr</string>
+    <string name="extra_113">Jepi kerrit</string>
+    <string name="extra_114">Këtë shtype në telefon</string>
+    <string name="extra_115">Kodi nga telefoni</string>
+    <string name="extra_116">Në telefon hap Car Music → Shto muzikë → Jepi kerrit dhe shkruaj këtu kodin. Të dyja duhet të jenë në të njëjtin hotspot ose Wi-Fi.</string>
+    <string name="extra_117">Merri këngët</string>
+    <string name="extra_118">Të dërguara: %1$d · në telefon: %2$d</string>
+    <string name="extra_119">Në kerr hap Shto muzikë → Merr nga Car Music në telefon dhe shkruaj këtë kod. Mbaje këtë dritare hapur.</string>
+    <string name="extra_120">Ky telefon nuk ka këngë në Car Music.</string>
+    <string name="extra_121">Telefoni nuk u gjet. Hape “Jepi kerrit” në telefon dhe lidhi në të njëjtin hotspot.</string>
+    <string name="extra_122">Kodi nuk është i saktë.</string>
 </resources>

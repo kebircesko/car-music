@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 fun MusicActions(vm: MusicViewModel, songs: List<SongEntity>, wide: Boolean) {
     val progress by vm.importing.collectAsStateWithLifecycle()
     val phone by vm.phone.collectAsStateWithLifecycle()
+    val give by vm.give.collectAsStateWithLifecycle()
     val usb by vm.usbFound.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -63,6 +64,7 @@ fun MusicActions(vm: MusicViewModel, songs: List<SongEntity>, wide: Boolean) {
     }
     AddMusicDialog(vm, adding) { adding = false }
     phone?.let { PhoneDialog(it, vm::stopPhoneUpload) }
+    give?.let { GiveDialog(it, vm::stopPhoneGive) }
     usb?.let { found ->
         // Films on the stick are never taken without asking, unless there is nothing else.
         var videos by remember(found) { mutableStateOf(found.songs.isEmpty()) }
@@ -127,6 +129,8 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
         }
     var linking by remember { mutableStateOf(false) }
     if (linking) LinkDialog(vm) { linking = false }
+    var taking by remember { mutableStateOf(false) }
+    if (taking) TakeDialog(vm) { taking = false }
     if (!open) return
     AlertDialog(
         onDismissRequest = close,
@@ -136,6 +140,22 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                AddOption(
+                    Icons.Default.PhoneAndroid,
+                    tr("Merr nga Car Music në telefon"),
+                    tr("Këtë shtype në kerr"),
+                ) {
+                    close()
+                    taking = true
+                }
+                AddOption(
+                    Icons.Default.DirectionsCar,
+                    tr("Jepi kerrit"),
+                    tr("Këtë shtype në telefon"),
+                ) {
+                    close()
+                    vm.startPhoneGive()
+                }
                 AddOption(
                     Icons.Default.QrCode2,
                     tr("Nga telefoni (QR)"),
@@ -195,6 +215,78 @@ private fun AddMusicDialog(vm: MusicViewModel, open: Boolean, close: () -> Unit)
             }
         },
         confirmButton = { TextButton(onClick = close) { Text(tr("Mbyll")) } },
+    )
+}
+
+@Composable
+private fun TakeDialog(vm: MusicViewModel, close: () -> Unit) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(tr("Merr nga Car Music në telefon")) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    code,
+                    { value -> code = value.filter { it in '0'..'9' }.take(6) },
+                    label = { Text(tr("Kodi nga telefoni")) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    tr("Në telefon hap Car Music → Shto muzikë → Jepi kerrit dhe shkruaj këtu kodin. Të dyja duhet të jenë në të njëjtin hotspot ose Wi-Fi."),
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    vm.takeFromPhone(code)
+                    close()
+                },
+                enabled = code.length == 6,
+            ) {
+                Text(tr("Merri këngët"))
+            }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(tr("Anulo")) } },
+    )
+}
+
+@Composable
+private fun GiveDialog(state: PhoneGiveState, close: () -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    AlertDialog(
+        onDismissRequest = {}, // A stray touch must not stop a transfer in progress.
+        title = { Text(tr("Jepi kerrit")) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(state.code, fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Accent)
+                Text(tr("Të dërguara: %1\$d · në telefon: %2\$d", state.given, state.songs))
+                if (state.last.isNotEmpty())
+                    Text(state.last, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    tr("Në kerr hap Shto muzikë → Merr nga Car Music në telefon dhe shkruaj këtë kod. Mbaje këtë dritare hapur."),
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        confirmButton = { Button(onClick = close) { Text(tr("Përfundo")) } },
     )
 }
 

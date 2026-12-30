@@ -41,6 +41,8 @@ data class NowPlayingState(
 
 data class PhoneUploadState(val url: String, val received: Int = 0, val last: String = "")
 
+data class PhoneGiveState(val code: String, val songs: Int, val given: Int = 0, val last: String = "")
+
 data class StorageState(val used: Long = 0, val free: Long = 0, val partial: Long = 0)
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -385,11 +387,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun repeat() {
         controller?.let {
             it.repeatMode =
-                when (it.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
+                if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ALL
+                else Player.REPEAT_MODE_ONE
         }
     }
 
@@ -650,6 +649,124 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var giveServer: PhoneGive? = null
+    private var giveJob: Job? = null
+    private val _give = MutableStateFlow<PhoneGiveState?>(null)
+    val give = _give.asStateFlow()
+
+    /** On the phone: offer every downloaded song to the car until the window is closed. */
+    fun startPhoneGive() {
+        if (giveServer != null || giveJob?.isActive == true) return
+        giveJob =
+            viewModelScope.launch {
+                try {
+                    val ready =
+                        withContext(Dispatchers.IO) {
+                            app.db.music().songs().mapNotNull { song ->
+                                val file = song.localPath?.let(::File)?.takeIf { it.isFile }
+                                file?.let {
+                                    PhoneSong(song.localSha256 ?: song.sha256, song.title, it.length()) to it
+                                }
+                            }
+                        }
+                    if (ready.isEmpty()) {
+                        _message.value = text("Ky telefon nuk ka këngë në Car Music.")
+                        return@launch
+                    }
+                    val server =
+                        PhoneGive(ready) { title ->
+                            _give.update { it?.copy(given = it.given + 1, last = title) }
+                        }
+                    giveServer = server
+                    _give.value = PhoneGiveState(server.code, ready.size)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _message.value = text("Shtimi dështoi: %1\$s", e.message.orEmpty())
+                }
+            }
+    }
+
+    fun stopPhoneGive() {
+        giveServer?.let { server -> app.scope.launch { server.close() } }
+        giveServer = null
+        _give.value = null
+    }
+
+    /** In the car: copy every song the phone has and this device does not. */
+    fun takeFromPhone(code: String) {
+        if (_importing.value != null) return
+        _importing.value = ImportProgress(0, 0)
+        viewModelScope.launch {
+            try {
+                _message.value =
+                    withContext(Dispatchers.IO) {
+                        val phones = ServerDiscovery.phones()
+                        if (phones.isEmpty())
+                            return@withContext text(
+                                "Telefoni nuk u gjet. Hape “Jepi kerrit” në telefon dhe lidhi në të njëjtin hotspot."
+                            )
+                        var offer: Pair<String, List<PhoneSong>>? = null
+                        for (phone in phones) {
+                            try {
+                                offer = phone to PhoneTake.songs(phone, code)
+                                break
+                            } catch (_: PhoneTake.WrongCode) {
+                                // Another phone on the same Wi-Fi may own this code.
+                            }
+                        }
+                        val (phone, songs) =
+                            offer ?: return@withContext text("Kodi nuk është i saktë.")
+                        val here =
+                            app.db
+                                .music()
+                                .songs()
+                                .filter { it.localPath?.let { path -> File(path).isFile } == true }
+                                .flatMap { listOfNotNull(it.sha256, it.localSha256) }
+                                .toSet()
+                        val missing = songs.filter { it.sha !in here }
+                        var added = 0
+                        var existing = songs.size - missing.size
+                        var failed = 0
+                        for ((index, song) in missing.withIndex()) {
+                            ensureActive()
+                            _importing.value =
+                                ImportProgress(index, missing.size, index * 100 / missing.size)
+                            try {
+                                val fresh =
+                                    PhoneTake.song(phone, code, song) { input ->
+                                        runBlocking { LocalImport.add(app, song.title + ".mp3", input) }
+                                    }
+                                if (fresh) added++ else existing++
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: java.net.ConnectException) {
+                                // The window on the phone was closed; the rest would fail too.
+                                failed += missing.size - index
+                                break
+                            } catch (e: Exception) {
+                                android.util.Log.w("PhoneTake", "Copy failed", e)
+                                failed++
+                            }
+                        }
+                        refreshStorage()
+                        text(
+                            "U shtuan %1\$d · ekzistonin %2\$d · dështuan %3\$d",
+                            added,
+                            existing,
+                            failed,
+                        )
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = text("Shtimi dështoi: %1\$s", e.message.orEmpty())
+            } finally {
+                _importing.value = null
+            }
+        }
+    }
+
     fun importLinks(pasted: String) {
         val links = LinkImport.links(pasted)
         if (links.isEmpty()) {
@@ -859,6 +976,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         stopPhoneUpload()
+        stopPhoneGive()
         MediaController.releaseFuture(future)
         super.onCleared()
     }

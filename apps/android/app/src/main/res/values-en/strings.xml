@@ -257,4 +257,16 @@
     <string name="extra_108">Download</string>
     <string name="extra_109">Works with direct links, Google Drive and Dropbox. Use only music you are allowed to download.</string>
     <string name="extra_110">Downloading %1$d / %2$d · %3$d%%</string>
+    <string name="extra_111">Get from Car Music on the phone</string>
+    <string name="extra_112">Press this in the car</string>
+    <string name="extra_113">Give to the car</string>
+    <string name="extra_114">Press this on the phone</string>
+    <string name="extra_115">Code from the phone</string>
+    <string name="extra_116">On the phone open Car Music → Add music → Give to the car and type the code here. Both must be on the same hotspot or Wi-Fi.</string>
+    <string name="extra_117">Get the songs</string>
+    <string name="extra_118">Sent: %1$d · on the phone: %2$d</string>
+    <string name="extra_119">In the car open Add music → Get from Car Music on the phone and type this code. Keep this window open.</string>
+    <string name="extra_120">This phone has no songs in Car Music.</string>
+    <string name="extra_121">Phone not found. Open “Give to the car” on the phone and connect both to the same hotspot.</string>
+    <string name="extra_122">The code is not correct.</string>
 </resources>
